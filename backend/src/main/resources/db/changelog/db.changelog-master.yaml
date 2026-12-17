@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/ddl/002-pending-action.sql
   - include:
       file: db/changelog/ddl/003-spring-ai-session.sql
+  - include:
+      file: db/changelog/ddl/004-app-user.sql

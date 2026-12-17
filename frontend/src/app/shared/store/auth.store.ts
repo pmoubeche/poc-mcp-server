@@ -26,9 +26,6 @@ export const AuthStore = signalStore(
     },
 
     /** Page de connexion du back ; après connexion, Spring revient sur la page d'accueil du front. */
-    // MOCK-CIBLE:comptes — option B seulement (fournisseur d'identité) : remplacer '/login' par
-    // '/oauth2/authorization/<id-du-fournisseur>', et ajouter /oauth2 et /login/oauth2 dans frontend/proxy.conf.json.
-    // Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
     login(): void {
       window.location.assign('/login');
     },

@@ -19,7 +19,7 @@ import org.springframework.validation.annotation.Validated;
  *                  {@code https://…} derrière ngrok ou un reverse proxy
  * @param mcp       contrôles des en-têtes sur {@code /mcp}
  * @param oauth     serveur d'autorisation
- * @param accounts  comptes simulés du chat et de la page de connexion
+ * @param accounts  comptes du chat et de la page de connexion, créés au premier démarrage
  */
 @Validated
 @ConfigurationProperties("poc")
@@ -46,15 +46,13 @@ public record PocSecurityProperties(@NotNull URI publicUrl, @Valid @NotNull Mcp 
     }
 
     /**
-     * Comptes simulés (voir {@link AccountsConfig}) ; les mots de passe viennent de backend/.env.
-     * <p>
-     * MOCK-CIBLE:comptes — À SUPPRIMER (ce record et le composant {@code accounts} de PocSecurityProperties)
-     * une fois les comptes remplacés. Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
+     * Comptes créés au démarrage s'ils manquent dans {@code app_user} (voir {@link AccountsConfig}) ;
+     * les mots de passe viennent de backend/.env.
      *
      * @param userName      compte « utilisateur » : lit, et crée des événements
-     * @param userPassword  son mot de passe, obligatoire
+     * @param userPassword  son mot de passe, obligatoire tant que le compte n'existe pas
      * @param adminName     compte « administrateur » : peut aussi modifier et supprimer
-     * @param adminPassword son mot de passe, obligatoire
+     * @param adminPassword son mot de passe, obligatoire tant que le compte n'existe pas
      */
     public record Accounts(@NotBlank String userName, String userPassword,
                            @NotBlank String adminName, String adminPassword) {

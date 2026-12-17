@@ -88,9 +88,8 @@ poc:
     # Redirections acceptées à l'enregistrement d'un client (DCR) : outils locaux, Claude, ChatGPT, Mistral.
     allowed-redirect-origins: ${POC_OAUTH_REDIRECT_ORIGINS:http://localhost:*,http://127.0.0.1:*,https://claude.ai,https://claude.com,https://chatgpt.com,https://mistral.ai,https://*.mistral.ai}
     access-token-ttl: ${POC_OAUTH_ACCESS_TOKEN_TTL:PT1H}
-  # MOCK-CIBLE:comptes — À SUPPRIMER une fois les comptes remplacés (étape 4 de docs/migration-cible.md).
-  # Comptes simulés du chat et de la page /login ; mots de passe dans backend/.env, jamais dans ce fichier.
-  # Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
+  # Comptes du chat et de la page /login, créés au démarrage s'ils manquent dans la table app_user ; ensuite la base
+  # fait foi (voir AccountsConfig). Mots de passe dans backend/.env, jamais dans ce fichier.
   accounts:
     # Rôle USER : lit, et peut faire créer des événements.
     user-name: ${POC_OAUTH_USER:demo}

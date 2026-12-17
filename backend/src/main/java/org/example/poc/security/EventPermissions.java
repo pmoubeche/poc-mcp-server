@@ -14,8 +14,6 @@ import org.springframework.stereotype.Component;
  * </ul>
  * Mêmes droits qu'event-finder : créer = tout utilisateur connecté, modifier et supprimer = ADMIN.
  */
-// MOCK-CIBLE:comptes — RIEN À CHANGER ici si les nouveaux comptes gardent les rôles USER et ADMIN (ROLE_USER,
-// ROLE_ADMIN). Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
 @Component("eventPermissions")
 public class EventPermissions {
 

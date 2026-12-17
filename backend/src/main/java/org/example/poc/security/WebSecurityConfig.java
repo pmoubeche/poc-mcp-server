@@ -65,8 +65,6 @@ class WebSecurityConfig {
                 .csrf(csrf -> csrf.spa())
                 // Page de connexion de Spring Security, commune au chat et au serveur d'autorisation MCP.
                 // Après connexion, retour à la page demandée, ou à la racine (le front, via le proxy d'ng serve).
-                // MOCK-CIBLE:comptes — option B seulement (fournisseur d'identité) : remplacer formLogin par
-                // oauth2Login. Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
                 .formLogin(Customizer.withDefaults())
                 // POST /logout depuis le front : réponse 204, sans redirection.
                 .logout(logout -> logout.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)));
