@@ -3,3 +3,5 @@
 databaseChangeLog:
   - include:
       file: db/changelog/ddl/001-spring-session.sql
+  - include:
+      file: db/changelog/ddl/002-pending-action.sql

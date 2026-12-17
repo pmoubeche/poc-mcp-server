@@ -34,38 +34,34 @@ import org.springframework.stereotype.Service;
  *   <li>L'exécution se fait avec les droits de l'utilisateur qui confirme : le service métier les vérifie.</li>
  *   <li>L'action et sa décision sont gardées : c'est la trace de ce que l'IA a proposé et de qui l'a confirmé.</li>
  * </ul>
- * Stockage : {@link PendingActionRepository} (en mémoire dans le POC, table PostgreSQL dans la cible) ;
- * cette classe ne change pas lors du passage à PostgreSQL.
+ * Stockage : {@link PendingActionRepository}, table PostgreSQL {@code pending_action}.
  */
 @Service
 public class PendingActionService {
 
     private static final Logger log = LoggerFactory.getLogger(PendingActionService.class);
 
-    /** Durée de conservation de la trace des actions (proposées, confirmées, annulées, en échec). */
-    // MOCK-CIBLE:postgres — DÉCISION HUMAINE : durée légale de conservation (RGPD, audit), sans doute des mois.
-    // Puis la rendre configurable : propriété assistant.action-retention dans AssistantProperties et application.yml.
-    // Bloc principal : backend/src/main/java/org/example/poc/service/ia/InMemoryPendingActionRepository.java
-    static final Duration RETENTION = Duration.ofHours(24);
-
     private final PendingActionRepository repository;
     private final EventActionExecutor executor;
     private final SessionService sessions;
     private final Duration ttl;
+    /** Durée de conservation de la trace des actions (proposées, confirmées, annulées, en échec). */
+    private final Duration retention;
     private final Clock clock;
 
     @Autowired
     public PendingActionService(PendingActionRepository repository, EventActionExecutor executor,
                                 SessionService sessions, AssistantProperties properties) {
-        this(repository, executor, sessions, properties.actionTtl(), Clock.systemUTC());
+        this(repository, executor, sessions, properties.actionTtl(), properties.actionRetention(), Clock.systemUTC());
     }
 
     PendingActionService(PendingActionRepository repository, EventActionExecutor executor, SessionService sessions,
-                         Duration ttl, Clock clock) {
+                         Duration ttl, Duration retention, Clock clock) {
         this.repository = repository;
         this.executor = executor;
         this.sessions = sessions;
         this.ttl = ttl;
+        this.retention = retention;
         this.clock = clock;
     }
 
@@ -146,14 +142,12 @@ public class PendingActionService {
         }
     }
 
-    // MOCK-CIBLE:postgres — RIEN À CHANGER pour que ça marche : avec plusieurs instances du back, chacune lance cette
-    // purge, ce qui est sans danger (DELETE idempotent). Option : une seule exécution avec ShedLock.
-    // Bloc principal : backend/src/main/java/org/example/poc/service/ia/InMemoryPendingActionRepository.java
+    /** Avec plusieurs instances du back, chacune lance cette purge : sans danger, le DELETE est idempotent. */
     @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1H")
     void purgeOldActions() {
-        int deleted = repository.deleteCreatedBefore(clock.instant().minus(RETENTION));
+        int deleted = repository.deleteCreatedBefore(clock.instant().minus(retention));
         if (deleted > 0) {
-            log.info("{} action(s) de plus de {} supprimée(s)", deleted, RETENTION);
+            log.info("{} action(s) de plus de {} supprimée(s)", deleted, retention);
         }
     }
 }

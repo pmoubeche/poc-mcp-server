@@ -6,11 +6,9 @@ import java.util.Optional;
 import org.example.poc.service.ia.PendingAction.Status;
 
 /**
- * Stockage des actions proposées. Le contrat de {@link #decide} (vrai pour un seul appelant) doit tenir avec
- * plusieurs instances du back.
+ * Stockage des actions proposées : table {@code pending_action} ({@link JdbcPendingActionRepository}).
+ * Le contrat de {@link #decide} (vrai pour un seul appelant) doit tenir avec plusieurs instances du back.
  */
-// MOCK-CIBLE:postgres — RIEN À CHANGER dans cette interface : JdbcPendingActionRepository l'implémente telle quelle
-// (DDL et SQL de chaque méthode dans le bloc principal). Bloc principal : backend/src/main/java/org/example/poc/service/ia/InMemoryPendingActionRepository.java
 public interface PendingActionRepository {
 
     void save(PendingAction action);

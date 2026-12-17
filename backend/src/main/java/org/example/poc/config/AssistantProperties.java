@@ -15,6 +15,7 @@ import org.springframework.validation.annotation.Validated;
  * @param queueTimeout          attente maximale d'un slot libre avant de répondre « assistant occupé »
  * @param sessionTtl            durée de vie d'une conversation en mémoire
  * @param actionTtl             délai laissé à l'utilisateur pour confirmer une action proposée par le LLM
+ * @param actionRetention       durée de conservation de la trace des actions (table pending_action)
  */
 @Validated
 @ConfigurationProperties("assistant")
@@ -23,6 +24,7 @@ public record AssistantProperties(
         @Min(1) int maxConcurrentRequests,
         @NotNull Duration queueTimeout,
         @NotNull Duration sessionTtl,
-        @NotNull Duration actionTtl
+        @NotNull Duration actionTtl,
+        @NotNull Duration actionRetention
 ) {
 }

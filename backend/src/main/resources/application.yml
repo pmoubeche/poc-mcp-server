@@ -107,6 +107,9 @@ assistant:
   session-ttl: PT2H
   # Délai pour confirmer une action proposée par le LLM (création, modification, suppression).
   action-ttl: PT15M
+  # Conservation de la trace des actions (proposée, confirmée ou annulée, par qui, avec quel résultat).
+  # À fixer selon la politique d'audit et le RGPD ; 24 h pour le POC.
+  action-retention: ${ASSISTANT_ACTION_RETENTION:PT24H}
 
 server:
   port: ${SERVER_PORT:8080}

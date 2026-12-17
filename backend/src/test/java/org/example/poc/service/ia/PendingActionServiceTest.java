@@ -66,7 +66,8 @@ class PendingActionServiceTest {
         var sessions = DefaultSessionService.builder()
                 .sessionRepository(InMemorySessionRepository.builder().build())
                 .build();
-        return new PendingActionService(repository, new EventActionExecutor(events), sessions, ttl, Clock.systemUTC());
+        return new PendingActionService(repository, new EventActionExecutor(events), sessions, ttl,
+                Duration.ofDays(1), Clock.systemUTC());
     }
 
     private static AssistantAction proposeCreation(PendingActionService service) {
