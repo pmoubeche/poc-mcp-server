@@ -9,7 +9,7 @@ en lecture seule protégé par OAuth 2.1. Vue d'ensemble : `README.md`.
 |---|---|
 | Tests du back (sans LLM ni réseau ; Docker requis) | `cd backend` puis `./mvnw test` (Windows : `.\mvnw.cmd test`) |
 | Build du front | `cd frontend` puis `npm run build` |
-| Lancer | voir « Lancer » dans `README.md` |
+| Lancer, configurer | `docs/exploitation.md` |
 
 ## Règles à ne jamais enfreindre
 

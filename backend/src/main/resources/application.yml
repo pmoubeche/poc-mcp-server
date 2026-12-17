@@ -73,7 +73,7 @@ spring:
           completion: false
 
 poc:
-  # URL du back vue par les clients MCP. Derrière ngrok ou un reverse proxy : https://… (voir README).
+  # URL du back vue par les clients MCP. Derrière ngrok ou un reverse proxy : https://… (voir docs/exploitation.md).
   public-url: ${POC_PUBLIC_URL:http://localhost:8080}
   mcp:
     # Contre le DNS rebinding : seules ces origines de navigateur peuvent appeler /mcp.
