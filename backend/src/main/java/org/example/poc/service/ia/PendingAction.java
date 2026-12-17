@@ -5,8 +5,8 @@ import java.time.Instant;
 import org.example.poc.model.ia.AssistantAction;
 
 /**
- * Une action proposée par le LLM et sa décision : une ligne de la future table {@code pending_action}
- * (voir {@link InMemoryPendingActionRepository}). Gardée après la décision : c'est la trace
+ * Une action proposée par le LLM et sa décision : une ligne de la table {@code pending_action}
+ * (voir {@link JdbcPendingActionRepository}). Gardée après la décision : c'est la trace
  * « proposé par l'IA, confirmé (ou annulé) par tel utilisateur, à telle heure, avec tel résultat ».
  *
  * @param owner     l'utilisateur connecté à qui l'action a été proposée : lui seul peut décider

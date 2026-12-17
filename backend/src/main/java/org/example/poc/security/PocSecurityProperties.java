@@ -13,7 +13,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Sécurité du POC : URL publique, contrôles Origin/Host du serveur MCP, OAuth et comptes simulés.
+ * Sécurité du POC : URL publique, contrôles Origin/Host du serveur MCP, OAuth et comptes de départ.
  *
  * @param publicUrl URL du back vue par les clients MCP : {@code http://localhost:8080} en local,
  *                  {@code https://…} derrière ngrok ou un reverse proxy

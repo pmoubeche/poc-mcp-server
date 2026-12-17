@@ -16,7 +16,7 @@ import { ChatStore } from '../../shared/store/chat.store';
 import { EventViewStore } from '../../shared/store/event-view.store';
 
 /**
- * Liste les événements du service simulé ; se recharge après chaque réponse de l'assistant.
+ * Liste les événements du back-end ; se recharge après chaque réponse de l'assistant.
  * Les liens de l'assistant (EventViewStore) la filtrent sur des résultats ou y montrent un événement.
  */
 @Component({
@@ -26,7 +26,7 @@ import { EventViewStore } from '../../shared/store/event-view.store';
   template: `
     <div class="list-header">
       <h1>Événements</h1>
-      <span class="hint">Données simulées côté back-end : l'assistant les lit et propose des changements, que vous confirmez dans le chat.</span>
+      <span class="hint">Données de démonstration : l'assistant les lit et propose des changements, que vous confirmez dans le chat.</span>
       <button type="button" class="refresh" (click)="load()" aria-label="Recharger" title="Recharger">
         <app-icon name="refresh" />
       </button>

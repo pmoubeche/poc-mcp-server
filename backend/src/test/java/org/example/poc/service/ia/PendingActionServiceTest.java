@@ -38,7 +38,7 @@ class PendingActionServiceTest {
     private static final Authentication DEMO = user("demo");
     private static final Authentication OTHER_USER = user("autre");
 
-    /** Le service simulé, qui compte les créations et refuse les suppressions comme le ferait @PreAuthorize. */
+    /** Le service en mémoire, qui compte les créations et refuse les suppressions comme le ferait @PreAuthorize. */
     static class CountingEvents extends InMemoryEventService {
         final AtomicInteger creations = new AtomicInteger();
 
