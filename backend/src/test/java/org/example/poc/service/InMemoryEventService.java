@@ -19,38 +19,11 @@ import org.example.poc.model.EventCreateRequest;
 import org.example.poc.model.EventFilter;
 import org.example.poc.model.EventModel;
 import org.example.poc.model.EventUpdateRequest;
-import org.springframework.stereotype.Service;
 
-/*
- * MOCK-CIBLE:postgres — Événements simulés en mémoire
- *
- * AUJOURD'HUI    : cette classe crée au démarrage un jeu d'événements de démonstration (Rennes, Nantes, Paris), datés
- *                  à partir du jour courant, dans une liste en mémoire ; create, update et delete modifient cette liste.
- * CIBLE          : les événements réels, ceux d'event-finder, dans PostgreSQL.
- *   DÉCISION HUMAINE : la source des événements (base d'event-finder partagée, ou API d'event-finder).
- *   À VÉRIFIER AVANT DE CODER : le schéma réel des événements dans le dépôt event-finder (tables, colonnes, lieux,
- *   tags, sources). Ne pas inventer ce schéma : le lire, ou le demander.
- *   1. Créer une implémentation de EventService branchée sur ce schéma (JdbcClient, ou Spring Data JPA comme
- *      event-finder), annotée @Service.
- *   2. search(EventFilter filter, int limit) : tous les critères d'EventFilter sont optionnels (city, dateFrom, dateTo,
- *      sources, tags, places, text) ; text est cherché dans le titre et la description (to_tsvector('french', …) ou
- *      ILIKE) ; tri par date puis heure ; LIMIT :limit. Mêmes résultats attendus qu'avec cette version en mémoire.
- *   3. create, update et delete : @Transactional ; identifiant généré par la base.
- *   4. Déplacer cette classe dans backend/src/test/java (même paquet, sans @Service) : InMemoryEventServiceTest et
- *      PendingActionServiceTest l'instancient. AssistantServiceTest (@SpringBootTest) suppose ses données
- *      (ex. événement n° 1 = concert de jazz à Rennes) : la déclarer en @Bean @Primary dans une @TestConfiguration.
- * NE PAS CHANGER : - les @PreAuthorize sont sur l'interface EventService : ils s'appliquent à la nouvelle classe ;
- *                    ne pas les retirer ni les déplacer ;
- *                  - EventSearchTool, EventProposalTool, EventMcpTools et le serveur MCP (lecture seule) restent tels quels.
- * VÉRIFIER       : ./mvnw test ; ajouter un test de la recherche sur un PostgreSQL Testcontainers.
- * PLAN           : docs/migration-cible.md, étape 5.
- * QUAND C'EST FAIT : supprimer ce bloc et le renvoi « MOCK-CIBLE:postgres » d'EventService.
- */
 /**
- * Service simulé : un jeu d'événements en mémoire, daté par rapport au jour de démarrage
- * pour que « ce week-end » ou « samedi » trouvent toujours quelque chose (voir le bloc MOCK-CIBLE ci-dessus).
+ * Service en mémoire pour les tests unitaires (PendingActionServiceTest) : les mêmes 11 événements que le changeset
+ * dml-001, datés par rapport au jour courant. L'application utilise {@link JdbcEventService}.
  */
-@Service
 public class InMemoryEventService implements EventService {
 
     private static final Comparator<EventModel> BY_DATE = Comparator

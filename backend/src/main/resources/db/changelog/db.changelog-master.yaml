@@ -9,3 +9,7 @@ databaseChangeLog:
       file: db/changelog/ddl/003-spring-ai-session.sql
   - include:
       file: db/changelog/ddl/004-app-user.sql
+  - include:
+      file: db/changelog/ddl/005-event.sql
+  - include:
+      file: db/changelog/dml/001-demo-events.sql
