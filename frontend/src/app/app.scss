@@ -1,0 +1,50 @@
+.topnav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  background: var(--ev-surface);
+  border-bottom: 1px solid var(--ev-border);
+
+  .brand {
+    font-weight: 700;
+  }
+
+  .stack {
+    color: var(--ev-text-3);
+    font-size: 13px;
+  }
+}
+
+.chat-toggle {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--ev-accent);
+  color: var(--ev-accent-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &[aria-pressed='true'] {
+    filter: brightness(0.9);
+  }
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}

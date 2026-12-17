@@ -1,0 +1,111 @@
+@if (chatStore.open()) {
+  @if (chatStore.collapsed()) {
+    <button
+      type="button"
+      class="chat-bubble"
+      (click)="chatStore.toggleCollapsed()"
+      aria-label="Ouvrir l'assistant"
+    >
+      <app-icon name="message-circle" />
+    </button>
+  } @else {
+    <div
+      #panel
+      class="chat-panel"
+      role="dialog"
+      aria-label="Assistant IA"
+      [style.left.px]="effectivePosition().left"
+      [style.bottom.px]="effectivePosition().bottom"
+      [style.width.px]="size().width"
+      [style.height.px]="size().height"
+    >
+      <div class="chat-panel-header" (mousedown)="onDragStart($event)">
+        <app-icon name="message-circle" />
+        <span>Assistant IA</span>
+        <div class="chat-panel-header-actions">
+          <button
+            type="button"
+            (click)="chatStore.newConversation()"
+            [disabled]="sending()"
+            aria-label="Nouvelle conversation"
+            title="Nouvelle conversation"
+          >
+            <app-icon name="refresh" />
+          </button>
+          <button type="button" (click)="chatStore.toggleCollapsed()" aria-label="Réduire" title="Réduire">
+            <app-icon name="minus" />
+          </button>
+          <button type="button" (click)="chatStore.closeWidget()" aria-label="Fermer" title="Fermer">
+            <app-icon name="x" />
+          </button>
+        </div>
+      </div>
+
+      <div #body class="chat-panel-body" aria-live="polite">
+        @for (message of messages(); track message.messageId) {
+          <!-- Contenu sur une ligne : white-space: pre-wrap afficherait l'indentation. -->
+          <div class="chat-message" [class]="message.sender" [class.error]="message.status === 'ERROR'">{{ message.content }}</div>
+          @for (action of message.actions ?? []; track action.id) {
+            <div class="chat-action" [class]="action.state" role="group" [attr.aria-label]="'Action proposée : ' + action.label">
+              <span class="chat-action-kind">{{ actionKind[action.type] }} · à confirmer</span>
+              <span class="chat-action-label">{{ action.label }}</span>
+              @switch (action.state) {
+                @case ('pending') {
+                  <div class="chat-action-buttons">
+                    <button type="button" class="confirm" (click)="decide(action, 'confirm')">Confirmer</button>
+                    <button type="button" class="cancel" (click)="decide(action, 'cancel')">Annuler</button>
+                  </div>
+                }
+                @default {
+                  <span class="chat-action-state">{{ actionStateLabel[action.state] }}</span>
+                }
+              }
+            </div>
+          }
+        } @empty {
+          <div class="chat-empty">
+            <app-icon name="message-circle" />
+            <p>Posez une question à l'assistant</p>
+            <div class="chat-suggestions">
+              @for (suggestion of suggestions; track suggestion) {
+                <button type="button" class="chat-suggestion" (click)="sendMessage(suggestion)">
+                  {{ suggestion }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+        @if (sending()) {
+          <div class="chat-message assistant chat-typing" aria-label="L'assistant écrit">
+            <span></span><span></span><span></span>
+          </div>
+        }
+      </div>
+
+      <div class="chat-panel-input">
+        <input
+          type="text"
+          placeholder="Tapez un message..."
+          maxlength="2000"
+          aria-label="Message"
+          [ngModel]="inputValue()"
+          (ngModelChange)="chatStore.setInputValue($event)"
+          (keydown)="onKeyDown($event)"
+          [disabled]="sending()"
+          autocapitalize="none"
+        />
+        <button
+          type="button"
+          class="chat-send-button"
+          [disabled]="!inputValue().trim() || sending()"
+          (click)="sendMessage()"
+          aria-label="Envoyer"
+        >
+          <app-icon name="send" />
+        </button>
+      </div>
+
+      <div class="chat-resize-handle" (mousedown)="onResizeStart($event)"></div>
+    </div>
+  }
+}

@@ -1,0 +1,96 @@
+spring:
+  application:
+    name: poc-assistant-backend
+  config:
+    # Secrets locaux (LLM_API_KEY=...) : fichier backend/.env, ignoré par git. Les variables d'environnement suffisent aussi.
+    import: optional:file:.env[.properties]
+  threads:
+    virtual:
+      # Un appel au LLM bloque plusieurs secondes : les threads virtuels évitent d'épuiser le pool de Tomcat.
+      enabled: true
+  security:
+    oauth2:
+      authorizationserver:
+        # Émetteur des jetons du serveur d'autorisation intégré (claim « iss »).
+        issuer: ${poc.oauth.issuer}
+  mvc:
+    problemdetails:
+      enabled: true
+  ai:
+    model:
+      # Seul le modèle de chat sert ; on n'active pas les autres clients OpenAI.
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+      decision: none
+    openai:
+      # llama-server expose une API compatible OpenAI ; l'URL doit se terminer par /v1.
+      base-url: ${LLM_BASE_URL:http://192.168.1.16:8091/v1}
+      api-key: ${LLM_API_KEY:}
+      chat:
+        # llama-server sert le modèle qu'il a chargé ; le nom sert surtout aux logs et aux métriques.
+        model: ${LLM_MODEL:local-model}
+        temperature: 0.2
+        timeout: ${LLM_TIMEOUT:PT2M}
+        max-retries: 1
+    mcp:
+      server:
+        # Serveur MCP sur POST /mcp : Streamable HTTP sans session (pas de requête du serveur vers le
+        # client, ce qui suffit pour des outils en lecture seule et permet plusieurs instances du back).
+        name: poc-evenements
+        version: 0.1.0
+        protocol: STATELESS
+        type: SYNC
+        instructions: >-
+          Catalogue d'événements culturels (concerts, expositions, soirées, spectacles), en lecture seule.
+          Utilise searchEvents pour répondre aux questions sur ce qui se passe dans une ville ou à une date.
+          Ne cite que les événements renvoyés par l'outil.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+
+poc:
+  # URL du back vue par les clients MCP. Derrière ngrok ou un reverse proxy : https://… (voir README).
+  public-url: ${POC_PUBLIC_URL:http://localhost:8080}
+  mcp:
+    # Contre le DNS rebinding : seules ces origines de navigateur peuvent appeler /mcp.
+    allowed-origins: ${MCP_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+    # En-tête Host accepté, en plus de l'hôte de POC_PUBLIC_URL ; à compléter pour un accès par IP ou nom de machine.
+    allowed-hosts: ${MCP_ALLOWED_HOSTS:localhost:*,127.0.0.1:*}
+  oauth:
+    # true : le back sert aussi de serveur d'autorisation (compte unique ci-dessous).
+    # false : fournisseur d'identité externe (Keycloak, Entra ID…), désigné par POC_OAUTH_ISSUER.
+    embedded-authorization-server: ${POC_OAUTH_EMBEDDED:true}
+    issuer: ${POC_OAUTH_ISSUER:${poc.public-url}}
+    user-name: ${POC_OAUTH_USER:demo}
+    # Dans backend/.env, jamais dans ce fichier.
+    user-password: ${POC_OAUTH_PASSWORD:}
+    # Redirections acceptées à l'enregistrement d'un client (DCR) : outils locaux, Claude, ChatGPT, Mistral.
+    allowed-redirect-origins: ${POC_OAUTH_REDIRECT_ORIGINS:http://localhost:*,http://127.0.0.1:*,https://claude.ai,https://claude.com,https://chatgpt.com,https://mistral.ai,https://*.mistral.ai}
+    access-token-ttl: ${POC_OAUTH_ACCESS_TOKEN_TTL:PT1H}
+
+assistant:
+  # Messages d'historique renvoyés au modèle. Le llama-server actuel n'a que 4096 tokens de contexte par slot,
+  # dont ~2000 pris par les instructions, les outils et un résultat de recherche.
+  history-size: ${ASSISTANT_HISTORY_SIZE:10}
+  # À aligner sur le nombre de slots de llama-server (option -np).
+  max-concurrent-requests: ${LLM_MAX_CONCURRENT:2}
+  queue-timeout: PT30S
+  session-ttl: PT2H
+  # Délai pour confirmer une action proposée par le LLM (création, modification, suppression).
+  action-ttl: PT15M
+
+server:
+  port: ${SERVER_PORT:8080}
+  # HTTPS assuré par ngrok ou un reverse proxy : Tomcat lit X-Forwarded-Proto et X-Forwarded-Host, venant
+  # d'un proxy local ou du réseau privé uniquement, pour connaître l'URL publique (https://…) des requêtes.
+  forward-headers-strategy: native
+
+logging:
+  level:
+    org.example.poc: INFO

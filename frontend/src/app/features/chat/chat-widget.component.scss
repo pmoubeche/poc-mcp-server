@@ -1,0 +1,366 @@
+:host {
+  display: contents;
+}
+
+.chat-bubble {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ev-accent);
+  color: var(--ev-accent-text);
+  box-shadow: var(--ev-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 1100;
+
+  app-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  &:hover {
+    filter: brightness(1.1);
+  }
+}
+
+.chat-panel {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  background: var(--ev-surface);
+  color: var(--ev-text);
+  border: 1px solid var(--ev-border);
+  border-radius: 16px;
+  box-shadow: var(--ev-shadow);
+  overflow: hidden;
+  z-index: 1100;
+  min-width: 320px;
+  min-height: 360px;
+}
+
+.chat-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  background: var(--ev-surface-2);
+  border-bottom: 1px solid var(--ev-border);
+  cursor: move;
+  user-select: none;
+  flex-shrink: 0;
+
+  > app-icon {
+    color: var(--ev-text-2);
+    flex-shrink: 0;
+  }
+
+  span {
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+.chat-panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 6px;
+    color: var(--ev-text-2);
+    cursor: pointer;
+
+    app-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--ev-border);
+      color: var(--ev-text);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}
+
+.chat-panel-body {
+  flex: 1;
+  padding: 12px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-message {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  &.user {
+    align-self: flex-end;
+    background: var(--ev-accent);
+    color: var(--ev-accent-text);
+    border-bottom-right-radius: 2px;
+  }
+
+  &.assistant {
+    align-self: flex-start;
+    background: var(--ev-surface-2);
+    color: var(--ev-text);
+    border-bottom-left-radius: 2px;
+  }
+
+  &.error {
+    background: var(--ev-error-bg);
+    color: var(--ev-error-text);
+  }
+}
+
+.chat-action {
+  align-self: flex-start;
+  width: 85%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px dashed var(--ev-accent);
+  border-radius: 12px;
+  background: var(--ev-surface);
+  font-size: 13px;
+
+  &.confirmed {
+    border-style: solid;
+    border-color: var(--ev-success-text);
+  }
+
+  &.cancelled,
+  &.unavailable {
+    border-style: solid;
+    border-color: var(--ev-border);
+    opacity: 0.7;
+  }
+
+  &.failed {
+    border-style: solid;
+    border-color: var(--ev-error-text);
+  }
+}
+
+.chat-action-kind {
+  color: var(--ev-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.chat-action-label {
+  color: var(--ev-text);
+  line-height: 1.4;
+}
+
+.chat-action-buttons {
+  display: flex;
+  gap: 6px;
+
+  button {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .confirm {
+    border: none;
+    background: var(--ev-accent);
+    color: var(--ev-accent-text);
+  }
+
+  .cancel {
+    border: 1px solid var(--ev-border);
+    background: var(--ev-surface);
+    color: var(--ev-text);
+  }
+}
+
+.chat-action-state {
+  color: var(--ev-text-2);
+  font-size: 12px;
+  font-weight: 600;
+
+  .confirmed & {
+    color: var(--ev-success-text);
+  }
+
+  .failed & {
+    color: var(--ev-error-text);
+  }
+}
+
+.chat-typing {
+  display: flex;
+  gap: 4px;
+  padding: 12px;
+
+  span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ev-text-3);
+    animation: typing 1.2s infinite ease-in-out;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+}
+
+@keyframes typing {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.chat-empty {
+  align-self: center;
+  margin: auto;
+  text-align: center;
+  color: var(--ev-text-3);
+  font-size: 13px;
+
+  > app-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 8px;
+  }
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.chat-suggestion {
+  padding: 6px 12px;
+  border: 1px solid var(--ev-border);
+  border-radius: 999px;
+  background: var(--ev-surface);
+  color: var(--ev-text);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ev-surface-2);
+  }
+}
+
+.chat-panel-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ev-border);
+  flex-shrink: 0;
+
+  input {
+    flex: 1;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--ev-border);
+    border-radius: 999px;
+    background: var(--ev-surface);
+    color: var(--ev-text);
+    font-size: 14px;
+    outline: none;
+
+    &::placeholder {
+      color: var(--ev-text-3);
+    }
+
+    &:focus {
+      border-color: var(--ev-accent);
+    }
+  }
+}
+
+.chat-send-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ev-accent);
+  color: var(--ev-accent-text);
+  cursor: pointer;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.chat-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  cursor: ne-resize;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid var(--ev-text-3);
+    border-right: 2px solid var(--ev-text-3);
+  }
+}
