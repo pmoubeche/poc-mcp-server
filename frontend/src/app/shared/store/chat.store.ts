@@ -8,9 +8,11 @@ import {
   ActionState,
   ChatAction,
   ChatMessage,
+  ClientAction,
   Status,
 } from '../../models/message.model';
 import { ChatService } from '../services/chat.service';
+import { AuthStore } from './auth.store';
 
 type ChatState = {
   messages: ChatMessage[];
@@ -34,6 +36,9 @@ const errorMessage = (error: unknown): string => {
     if (error.status === 0) {
       return 'Le serveur ne répond pas.';
     }
+    if (error.status === 401) {
+      return 'Votre session a expiré : reconnectez-vous.';
+    }
     if (typeof error.error?.detail === 'string') {
       return error.error.detail;
     }
@@ -41,11 +46,12 @@ const errorMessage = (error: unknown): string => {
   return 'Désolé, une erreur est survenue. Réessayez dans un instant.';
 };
 
-const assistantMessage = (content: string, status: Status): ChatMessage => ({
+const assistantMessage = (content: string, status: Status, links: ClientAction[] = []): ChatMessage => ({
   messageId: createMessageId(),
   content,
   status,
   sender: 'assistant',
+  links,
 });
 
 export const ChatStore = signalStore(
@@ -59,7 +65,7 @@ export const ChatStore = signalStore(
     open: false,
     collapsed: false,
   }),
-  withMethods((store, chatService = inject(ChatService)) => {
+  withMethods((store, chatService = inject(ChatService), authStore = inject(AuthStore)) => {
     /** Change l'état d'une action affichée dans le fil de discussion. */
     const setActionState = (actionId: string, state: ActionState) =>
       patchState(store, {
@@ -115,6 +121,7 @@ export const ChatStore = signalStore(
                       actions: (response.actions ?? []).map(
                         (action): ChatAction => ({ ...action, state: 'pending' }),
                       ),
+                      links: response.links ?? [],
                     },
                   ],
                   sending: false,
@@ -122,9 +129,16 @@ export const ChatStore = signalStore(
                 }),
               ),
               catchError((error: unknown) => {
+                authStore.signedOut(error);
+                // Conversation inconnue (back redémarré, autre utilisateur) : le message suivant en ouvrira une autre.
+                // MOCK-CIBLE:spring-ai-session — À GARDER : avec les conversations dans PostgreSQL, le redémarrage ne
+                // les perd plus, mais ce 404 reste possible (conversation expirée ou d'un autre utilisateur).
+                // Bloc principal : backend/src/main/java/org/example/poc/config/SessionConfig.java
+                const lost = error instanceof HttpErrorResponse && error.status === 404;
                 patchState(store, {
                   messages: [...store.messages(), assistantMessage(errorMessage(error), Status.ERROR)],
                   sending: false,
+                  conversationId: lost ? null : store.conversationId(),
                 });
                 return of(null);
               }),
@@ -150,12 +164,17 @@ export const ChatStore = signalStore(
                 patchState(store, {
                   messages: [
                     ...store.messages(),
-                    assistantMessage(result.message, result.success ? Status.COMPLETE : Status.ERROR),
+                    assistantMessage(
+                      result.message,
+                      result.success ? Status.COMPLETE : Status.ERROR,
+                      result.next ?? [],
+                    ),
                   ],
                   answers: store.answers() + 1,
                 });
               }),
               catchError((error: unknown) => {
+                authStore.signedOut(error);
                 const unavailable = error instanceof HttpErrorResponse && error.status === 409;
                 setActionState(action.id, unavailable ? 'unavailable' : 'pending');
                 patchState(store, {

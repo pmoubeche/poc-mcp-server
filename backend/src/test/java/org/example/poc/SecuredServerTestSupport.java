@@ -39,8 +39,9 @@ import org.springframework.test.context.DynamicPropertySource;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = {
         "spring.ai.model.chat=none",
-        "poc.oauth.user-name=" + SecuredServerTestSupport.USER,
-        "poc.oauth.user-password=" + SecuredServerTestSupport.PASSWORD})
+        "poc.accounts.user-name=" + SecuredServerTestSupport.USER,
+        "poc.accounts.user-password=" + SecuredServerTestSupport.PASSWORD,
+        "poc.accounts.admin-password=" + SecuredServerTestSupport.PASSWORD})
 @Import(SecuredServerTestSupport.UnusedChatModel.class)
 public abstract class SecuredServerTestSupport {
 

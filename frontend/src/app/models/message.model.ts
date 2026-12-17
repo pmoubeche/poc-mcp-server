@@ -12,12 +12,23 @@ export interface AssistantAction {
   label: string;
 }
 
+/**
+ * Lien exécuté par le front seul, sans confirmation : il ne fait qu'afficher.
+ * SHOW_EVENTS : ne garder que ces événements dans la liste ; SHOW_EVENT : montrer celui-ci.
+ */
+export interface ClientAction {
+  type: 'SHOW_EVENTS' | 'SHOW_EVENT';
+  label: string;
+  eventIds: number[];
+}
+
 /** Réponse de POST /api/assistant/chat. */
 export interface AssistantResponse {
   conversationId: string;
   messageId: string;
   content: string;
   actions: AssistantAction[];
+  links: ClientAction[];
   status: Status;
 }
 
@@ -25,6 +36,14 @@ export interface AssistantResponse {
 export interface ActionResult {
   success: boolean;
   message: string;
+  /** Liens de suite, par exemple « Voir l'événement » après une création. */
+  next: ClientAction[];
+}
+
+/** Réponse de GET /api/me : l'utilisateur connecté et ce qu'il peut faire faire à l'assistant. */
+export interface CurrentUser {
+  name: string;
+  rights: string[];
 }
 
 export type ActionDecision = 'confirm' | 'cancel';
@@ -43,4 +62,5 @@ export interface ChatMessage {
   status: Status;
   sender: ChatSender;
   actions?: ChatAction[];
+  links?: ClientAction[];
 }

@@ -7,9 +7,12 @@ import java.util.List;
 
 import org.example.poc.model.EventFilter;
 import org.example.poc.model.EventModel;
+import org.example.poc.model.ia.ClientAction;
 import org.example.poc.service.EventService;
+import org.example.poc.service.ia.ChatTurn;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -20,6 +23,9 @@ import org.springframework.stereotype.Component;
  * <p>
  * Pas de logique métier ici : l'outil traduit les arguments du modèle et délègue à {@link EventService}.
  * Si un outil lève une exception, Spring AI renvoie son message au modèle, qui peut corriger son appel.
+ * <p>
+ * Dans le chat, la recherche ajoute aussi un lien « Afficher dans la liste » : le front filtre sa liste sur les
+ * événements trouvés, sans que le LLM ait à le demander.
  */
 @Component
 public class EventSearchTool {
@@ -47,12 +53,19 @@ public class EventSearchTool {
             @ToolParam(required = false, description = "Mots du titre de l'événement, par exemple Jazz au sous-sol") String text,
             @ToolParam(required = false, description = "Tags recherchés, par exemple concert, jazz, expo, famille") List<String> tags,
             @ToolParam(required = false, description = "Noms des lieux, seulement si l'utilisateur en cite un") List<String> places,
-            @ToolParam(required = false, description = "Sources (shotgun, instagram), seulement si l'utilisateur en cite une") List<String> sources
+            @ToolParam(required = false, description = "Sources (shotgun, instagram), seulement si l'utilisateur en cite une") List<String> sources,
+            ToolContext toolContext
     ) {
         log.info("Outil searchEvents(city={}, dateFrom={}, dateTo={}, text={}, tags={}, places={}, sources={})",
                 city, dateFrom, dateTo, text, tags, places, sources);
         EventFilter filter = new EventFilter(
                 city, parseDate(dateFrom), parseDate(dateTo), sources, tags, places, blankToNull(text));
-        return eventService.search(filter, MAX_RESULTS);
+        List<EventModel> found = eventService.search(filter, MAX_RESULTS);
+        if (!found.isEmpty()) {
+            ChatTurn.find(toolContext).ifPresent(turn -> turn.link(ClientAction.showEvents(
+                    found.size() == 1 ? "Afficher dans la liste" : "Afficher ces " + found.size() + " événements dans la liste",
+                    found.stream().map(EventModel::id).toList())));
+        }
+        return found;
     }
 }

@@ -16,6 +16,25 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # MOCK-CIBLE:postgres / MOCK-CIBLE:spring-session — configuration de la cible, prête mais commentée
+  # AUJOURD'HUI : aucune base de données ; tout est en mémoire.
+  # CIBLE       : décommenter datasource, flyway et session à l'étape 1 de docs/migration-cible.md, en même temps
+  #               que les dépendances du bloc « MOCK-CIBLE » de backend/pom.xml.
+  #               Variables DB_URL, DB_USER, DB_PASSWORD dans backend/.env (modèle : backend/.env.example).
+  # datasource:
+  #   url: ${DB_URL:jdbc:postgresql://localhost:5432/poc}
+  #   username: ${DB_USER:poc}
+  #   password: ${DB_PASSWORD:}
+  # flyway:
+  #   # Migrations dans src/main/resources/db/migration : pending_action, SPRING_SESSION*, sessions Spring AI,
+  #   # tables OAuth si le serveur d'autorisation intégré est gardé (scripts indiqués dans chaque MOCK-CIBLE).
+  #   enabled: true
+  # session:
+  #   # Session HTTP de connexion dans PostgreSQL (tables créées par Flyway, pas au démarrage).
+  #   jdbc:
+  #     initialize-schema: never
+  #     cleanup-cron: "0 */10 * * * *"
+  #   timeout: 8h
   ai:
     model:
       # Seul le modèle de chat sert ; on n'active pas les autres clients OpenAI.
@@ -63,16 +82,23 @@ poc:
     # En-tête Host accepté, en plus de l'hôte de POC_PUBLIC_URL ; à compléter pour un accès par IP ou nom de machine.
     allowed-hosts: ${MCP_ALLOWED_HOSTS:localhost:*,127.0.0.1:*}
   oauth:
-    # true : le back sert aussi de serveur d'autorisation (compte unique ci-dessous).
+    # true : le back sert aussi de serveur d'autorisation (connexion avec les comptes ci-dessous).
     # false : fournisseur d'identité externe (Keycloak, Entra ID…), désigné par POC_OAUTH_ISSUER.
     embedded-authorization-server: ${POC_OAUTH_EMBEDDED:true}
     issuer: ${POC_OAUTH_ISSUER:${poc.public-url}}
-    user-name: ${POC_OAUTH_USER:demo}
-    # Dans backend/.env, jamais dans ce fichier.
-    user-password: ${POC_OAUTH_PASSWORD:}
     # Redirections acceptées à l'enregistrement d'un client (DCR) : outils locaux, Claude, ChatGPT, Mistral.
     allowed-redirect-origins: ${POC_OAUTH_REDIRECT_ORIGINS:http://localhost:*,http://127.0.0.1:*,https://claude.ai,https://claude.com,https://chatgpt.com,https://mistral.ai,https://*.mistral.ai}
     access-token-ttl: ${POC_OAUTH_ACCESS_TOKEN_TTL:PT1H}
+  # MOCK-CIBLE:comptes — À SUPPRIMER une fois les comptes remplacés (étape 4 de docs/migration-cible.md).
+  # Comptes simulés du chat et de la page /login ; mots de passe dans backend/.env, jamais dans ce fichier.
+  # Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
+  accounts:
+    # Rôle USER : lit, et peut faire créer des événements.
+    user-name: ${POC_OAUTH_USER:demo}
+    user-password: ${POC_OAUTH_PASSWORD:}
+    # Rôles USER et ADMIN : peut aussi faire modifier et supprimer.
+    admin-name: ${POC_ADMIN_USER:admin}
+    admin-password: ${POC_ADMIN_PASSWORD:}
 
 assistant:
   # Messages d'historique renvoyés au modèle. Le llama-server actuel n'a que 4096 tokens de contexte par slot,
@@ -81,6 +107,9 @@ assistant:
   # À aligner sur le nombre de slots de llama-server (option -np).
   max-concurrent-requests: ${LLM_MAX_CONCURRENT:2}
   queue-timeout: PT30S
+  # Durée de vie d'une conversation.
+  # MOCK-CIBLE:spring-ai-session — À GARDER avec le dépôt JDBC. Bloc principal :
+  # backend/src/main/java/org/example/poc/config/SessionConfig.java
   session-ttl: PT2H
   # Délai pour confirmer une action proposée par le LLM (création, modification, suppression).
   action-ttl: PT15M

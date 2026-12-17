@@ -16,9 +16,10 @@ import org.example.poc.model.EventCreateRequest;
 import org.example.poc.model.EventModel;
 import org.example.poc.model.EventUpdateRequest;
 import org.example.poc.model.ia.AssistantAction;
-import org.example.poc.model.ia.AssistantAction.ActionType;
 import org.example.poc.service.EventService;
-import org.example.poc.service.ia.ProposedActions;
+import org.example.poc.security.EventPermissions;
+import org.example.poc.service.ia.ChatTurn;
+import org.example.poc.service.ia.EventCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ToolContext;
@@ -31,9 +32,13 @@ import org.springframework.stereotype.Component;
  * Chacun valide les arguments et enregistre une proposition que l'utilisateur confirme ou annule
  * dans la fenêtre de chat ; seul l'endpoint de confirmation l'exécute.
  * <p>
- * Ils ne fonctionnent que dans le chat de l'application, qui fournit {@link ProposedActions} par le
+ * Ils ne fonctionnent que dans le chat de l'application, qui fournit {@link ChatTurn} par le
  * {@link ToolContext}. Ils ne sont pas exposés par le serveur MCP : un client tiers n'affiche pas nos
  * boutons de confirmation.
+ * <p>
+ * La proposition enregistre une {@link EventCommand} (des données vérifiées) et un libellé construit ici à partir
+ * de ces données : l'utilisateur confirme exactement ce qui sera exécuté. Les droits de l'utilisateur sont
+ * consultés dès la proposition ({@link EventPermissions}) ; le service les vérifie de nouveau à l'exécution.
  */
 @Component
 public class EventProposalTool {
@@ -48,9 +53,11 @@ public class EventProposalTool {
             N'affirme jamais qu'elle est faite.""";
 
     private final EventService eventService;
+    private final EventPermissions permissions;
 
-    public EventProposalTool(EventService eventService) {
+    public EventProposalTool(EventService eventService, EventPermissions permissions) {
         this.eventService = eventService;
+        this.permissions = permissions;
     }
 
     @Tool(description = """
@@ -67,6 +74,8 @@ public class EventProposalTool {
             ToolContext toolContext
     ) {
         log.info("Outil proposeEventCreation(title={}, date={}, city={}, place={})", title, date, city, place);
+        ChatTurn turn = ChatTurn.from(toolContext);
+        requireRight(permissions.canCreate(turn.user()), "créer un événement");
         requireText(title, "title");
         requireText(city, "city");
         requireText(place, "place");
@@ -79,10 +88,7 @@ public class EventProposalTool {
 
         String label = "Créer « %s » le %s, %s (%s)".formatted(
                 request.title(), when(request.date(), request.startTime()), request.place(), request.city());
-        AssistantAction action = ProposedActions.from(toolContext).propose(ActionType.CREATE_EVENT, label, () -> {
-            EventModel created = eventService.create(request);
-            return "Événement « %s » créé (n° %d).".formatted(created.title(), created.id());
-        });
+        AssistantAction action = turn.propose(new EventCommand.CreateEvent(request), label);
         return PROPOSED.formatted(action.label());
     }
 
@@ -101,6 +107,8 @@ public class EventProposalTool {
     ) {
         log.info("Outil proposeEventUpdate(eventId={}, title={}, date={}, startTime={}, city={}, place={})",
                 eventId, title, date, startTime, city, place);
+        ChatTurn turn = ChatTurn.from(toolContext);
+        requireRight(permissions.canModify(turn.user()), "modifier un événement (réservé aux administrateurs)");
         EventModel event = existing(eventId);
         EventUpdateRequest request = new EventUpdateRequest(
                 blankToNull(title), blankToNull(description), parseDate(date), parseTime(startTime),
@@ -118,10 +126,7 @@ public class EventProposalTool {
         if (request.description() != null) changes.add("description mise à jour");
         String label = "Modifier « %s » (n° %d) : %s".formatted(event.title(), event.id(), String.join(", ", changes));
 
-        AssistantAction action = ProposedActions.from(toolContext).propose(ActionType.UPDATE_EVENT, label, () -> {
-            EventModel updated = eventService.update(event.id(), request);
-            return "Événement « %s » modifié.".formatted(updated.title());
-        });
+        AssistantAction action = turn.propose(new EventCommand.UpdateEvent(event.id(), request), label);
         return PROPOSED.formatted(action.label());
     }
 
@@ -133,14 +138,21 @@ public class EventProposalTool {
             ToolContext toolContext
     ) {
         log.info("Outil proposeEventDeletion(eventId={})", eventId);
+        ChatTurn turn = ChatTurn.from(toolContext);
+        requireRight(permissions.canModify(turn.user()), "supprimer un événement (réservé aux administrateurs)");
         EventModel event = existing(eventId);
         String label = "Supprimer « %s » du %s, %s (%s)".formatted(
                 event.title(), when(event.date(), event.startTime()), event.place(), event.city());
-        AssistantAction action = ProposedActions.from(toolContext).propose(ActionType.DELETE_EVENT, label, () -> {
-            EventModel deleted = eventService.delete(event.id());
-            return "Événement « %s » supprimé.".formatted(deleted.title());
-        });
+        AssistantAction action = turn.propose(new EventCommand.DeleteEvent(event.id()), label);
         return PROPOSED.formatted(action.label());
+    }
+
+    /** Le message est renvoyé au modèle, qui l'explique à l'utilisateur au lieu de proposer l'action. */
+    private static void requireRight(boolean allowed, String what) {
+        if (!allowed) {
+            throw new IllegalStateException("L'utilisateur connecté n'a pas le droit de " + what
+                    + ". Ne propose pas l'action : explique-le-lui.");
+        }
     }
 
     private EventModel existing(Long eventId) {

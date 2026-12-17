@@ -37,12 +37,14 @@ class OAuthFlowTest extends SecuredServerTestSupport {
     private static final String CALLBACK = "http://localhost:6274/oauth/callback";
 
     HttpClient http;
+    CookieManager cookies;
 
     @BeforeEach
     void browser() {
         // Un « navigateur » : garde le cookie de session, ne suit pas les redirections pour pouvoir les vérifier.
+        cookies = new CookieManager();
         http = HttpClient.newBuilder()
-                .cookieHandler(new CookieManager())
+                .cookieHandler(cookies)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
     }
@@ -138,13 +140,37 @@ class OAuthFlowTest extends SecuredServerTestSupport {
     }
 
     @Test
-    void keepsTheChatApiOpenWithoutCsrfToken() throws Exception {
-        assertThat(get(BASE_URL + "/api/events", "application/json").statusCode()).isEqualTo(200);
+    void theChatApiNeedsALoginAndTheCsrfToken() throws Exception {
+        String cancelUrl = BASE_URL + "/api/assistant/actions/" + UUID.randomUUID() + "/cancel";
+        String cancelBody = "{\"conversationId\":\"" + UUID.randomUUID() + "\"}";
 
-        // Pas de 403 CSRF : l'action inconnue donne la réponse métier habituelle (409).
-        HttpResponse<String> cancel = postJson(BASE_URL + "/api/assistant/actions/" + UUID.randomUUID() + "/cancel",
-                "{\"conversationId\":\"" + UUID.randomUUID() + "\"}");
-        assertThat(cancel.statusCode()).isEqualTo(409);
+        // La liste des événements reste lisible sans compte ; le chat, non : 401, sans redirection.
+        assertThat(get(BASE_URL + "/api/events", "application/json").statusCode()).isEqualTo(200);
+        assertThat(get(BASE_URL + "/api/me", "application/json").statusCode()).isEqualTo(401);
+        // Un POST anonyme est arrêté plus tôt encore, par le contrôle CSRF (403).
+        assertThat(postJson(cancelUrl, cancelBody, null).statusCode()).isEqualTo(403);
+
+        // Connecté : /api/me donne le nom et les droits, et pose le cookie XSRF-TOKEN.
+        assertThat(login(PASSWORD).statusCode()).isEqualTo(302);
+        HttpResponse<String> me = get(BASE_URL + "/api/me", "application/json");
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(me.body()).contains("\"name\":\"" + USER + "\"", "créer").doesNotContain("supprimer");
+        String xsrf = cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
+                .findFirst().orElseThrow().getValue();
+
+        // Session par cookie : sans le jeton CSRF, un POST est refusé (une autre page ne peut pas l'envoyer).
+        assertThat(postJson(cancelUrl, cancelBody, null).statusCode()).isEqualTo(403);
+        // Avec le jeton, comme le fait Angular : la réponse métier habituelle (action inconnue, 409).
+        assertThat(postJson(cancelUrl, cancelBody, xsrf).statusCode()).isEqualTo(409);
+
+        // Déconnexion depuis le front : 204, puis plus d'accès au chat.
+        HttpResponse<String> logout = http.send(HttpRequest.newBuilder(URI.create(BASE_URL + "/logout"))
+                .header("X-XSRF-TOKEN", xsrf)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(logout.statusCode()).isEqualTo(204);
+        assertThat(get(BASE_URL + "/api/me", "application/json").statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -187,12 +213,18 @@ class OAuthFlowTest extends SecuredServerTestSupport {
     }
 
     private HttpResponse<String> postJson(String url, String json) throws Exception {
-        return http.send(HttpRequest.newBuilder(URI.create(url))
-                        .header("Content-Type", "application/json")
-                        .header("Accept", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(json))
-                        .build(),
-                HttpResponse.BodyHandlers.ofString());
+        return postJson(url, json, null);
+    }
+
+    private HttpResponse<String> postJson(String url, String json, String xsrfToken) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+        if (xsrfToken != null) {
+            request.header("X-XSRF-TOKEN", xsrfToken);
+        }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> postForm(String url, Map<String, String> fields) throws Exception {

@@ -12,10 +12,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.OAuth2ClientRegistration;
@@ -30,24 +26,50 @@ import org.springframework.security.oauth2.server.authorization.converter.OAuth2
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
-import org.springframework.util.StringUtils;
 
+/*
+ * MOCK-CIBLE:oauth — Serveur d'autorisation OAuth intégré : clients, autorisations et clé de signature en mémoire
+ *
+ * AUJOURD'HUI    : ce serveur sert uniquement aux clients MCP externes (Claude, ChatGPT, Mistral…). Il garde en mémoire
+ *                  les clients enregistrés dynamiquement (registeredClientRepository() ci-dessous), les autorisations et
+ *                  jetons émis (OAuth2AuthorizationService par défaut) et la clé de signature des jetons (générée au
+ *                  démarrage). Au redémarrage, les clients MCP doivent se réenregistrer et se reconnecter.
+ * CIBLE          : DÉCISION HUMAINE entre l'option A et l'option B.
+ *   Option A (recommandée) — le fournisseur d'identité de l'entreprise émet les jetons :
+ *     backend/.env : POC_OAUTH_EMBEDDED=false et POC_OAUTH_ISSUER=https://… ; cette classe n'est alors plus chargée
+ *     (@ConditionalOnProperty). Vérifier que le fournisseur accepte l'enregistrement dynamique des clients (RFC 7591)
+ *     et le paramètre resource (RFC 8707), dont les clients MCP ont besoin.
+ *   Option B — garder ce serveur, sur PostgreSQL (classes et scripts du jar
+ *   org.springframework.security:spring-security-oauth2-authorization-server) :
+ *     1. Créer backend/src/main/resources/db/migration/V6__oauth2.sql : copier ces 3 scripts du jar, en remplaçant
+ *        le type blob par text (PostgreSQL) :
+ *          org/springframework/security/oauth2/server/authorization/client/oauth2-registered-client-schema.sql
+ *          org/springframework/security/oauth2/server/authorization/oauth2-authorization-schema.sql
+ *          org/springframework/security/oauth2/server/authorization/oauth2-authorization-consent-schema.sql
+ *     2. registeredClientRepository() → new JdbcRegisteredClientRepository(jdbcOperations), sans le client témoin.
+ *     3. Nouveau bean OAuth2AuthorizationService → new JdbcOAuth2AuthorizationService(jdbcOperations, clients).
+ *     4. Nouveau bean OAuth2AuthorizationConsentService → new JdbcOAuth2AuthorizationConsentService(jdbcOperations, clients).
+ *     5. Nouveau bean JWKSource<SecurityContext> chargé depuis un keystore ou un coffre (chemin et mot de passe dans
+ *        backend/.env), pour que les jetons restent valides après un redémarrage.
+ * NE PAS CHANGER : le serveur MCP reste en lecture seule (seul outil : searchEvents) ; les redirections acceptées
+ *                  restent filtrées par RedirectUriAllowlist ; l'audience des jetons reste la ressource /mcp.
+ * VÉRIFIER       : ./mvnw test (OAuthFlowTest.mcpClientGetsATokenThroughRegistrationLoginAndPkce, McpServerTest).
+ *                  Option B, à la main : redémarrer le back ; le jeton d'un client MCP déjà connecté reste accepté.
+ * PLAN           : docs/migration-cible.md, étape 6.
+ * QUAND C'EST FAIT : supprimer ce bloc et le renvoi « MOCK-CIBLE:oauth » de registeredClientRepository().
+ */
 /**
  * Serveur d'autorisation OAuth 2.1 intégré au back, tel que l'attend la spécification MCP : métadonnées
  * (RFC 8414), enregistrement dynamique des clients (RFC 7591), code d'autorisation avec PKCE, audience issue
  * du paramètre {@code resource} (RFC 8707).
  * <p>
- * Pratique pour un POC exposé derrière une seule URL. En production, on le remplace par le fournisseur
- * d'identité de l'entreprise : {@code POC_OAUTH_EMBEDDED=false} et {@code POC_OAUTH_ISSUER=https://…}.
- * <p>
- * Tout est en mémoire : clés de signature, clients enregistrés et autorisations sont perdus au redémarrage,
- * et les clients MCP doivent alors se reconnecter.
+ * Pratique pour un POC exposé derrière une seule URL. L'utilisateur se connecte avec un des comptes de
+ * {@link AccountsConfig}, sur la même page /login que le chat. Simulé en mémoire : voir le bloc MOCK-CIBLE ci-dessus.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "poc.oauth.embedded-authorization-server", havingValue = "true", matchIfMissing = true)
@@ -82,25 +104,12 @@ class AuthorizationServerConfig {
                 .build();
     }
 
-    /** Le compte qui se connecte sur /login quand un client MCP demande l'accès. */
-    @Bean
-    UserDetailsService demoUser(PocSecurityProperties properties) {
-        var oauth = properties.oauth();
-        if (!StringUtils.hasText(oauth.userPassword())) {
-            throw new IllegalStateException("POC_OAUTH_PASSWORD est vide : renseignez-le dans backend/.env "
-                    + "(compte de connexion du serveur d'autorisation intégré).");
-        }
-        PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-        return new InMemoryUserDetailsManager(User.withUsername(oauth.userName())
-                .password(encoder.encode(oauth.userPassword()))
-                .roles("USER")
-                .build());
-    }
-
     /**
      * Clients enregistrés dynamiquement, en mémoire. Le dépôt ne peut pas démarrer vide : ce client témoin
      * n'a ni secret ni redirection, il ne peut rien obtenir.
      */
+    // MOCK-CIBLE:oauth — option B : remplacer par new JdbcRegisteredClientRepository(jdbcOperations), sans le client
+    // témoin. Bloc principal : en tête de ce fichier (backend/src/main/java/org/example/poc/security/AuthorizationServerConfig.java)
     @Bean
     RegisteredClientRepository registeredClientRepository() {
         RegisteredClient placeholder = RegisteredClient.withId("placeholder")

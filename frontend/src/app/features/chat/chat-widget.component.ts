@@ -10,9 +10,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActionDecision, ActionState, ActionType, ChatAction } from '../../models/message.model';
+import { ActionDecision, ActionState, ActionType, ChatAction, ClientAction } from '../../models/message.model';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { AuthStore } from '../../shared/store/auth.store';
 import { ChatStore } from '../../shared/store/chat.store';
+import { EventViewStore } from '../../shared/store/event-view.store';
 
 interface WidgetPosition {
   left: number;
@@ -65,6 +67,8 @@ function clamp(value: number, min: number, max: number): number {
 })
 export class ChatWidgetComponent {
   protected readonly chatStore = inject(ChatStore);
+  protected readonly authStore = inject(AuthStore);
+  private readonly eventView = inject(EventViewStore);
   protected readonly suggestions = SUGGESTIONS;
   protected readonly actionKind = ACTION_KIND;
   protected readonly actionStateLabel = ACTION_STATE_LABEL;
@@ -98,6 +102,11 @@ export class ChatWidgetComponent {
       this.onDragEnd();
       this.onResizeEnd();
     });
+  }
+
+  /** Lien de navigation : exécuté ici, sans appel au back ni confirmation. */
+  openLink(link: ClientAction): void {
+    this.eventView.apply(link);
   }
 
   decide(action: ChatAction, decision: ActionDecision): void {

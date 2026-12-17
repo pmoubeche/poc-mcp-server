@@ -51,6 +51,7 @@ public class EventMcpTools {
             @McpToolParam(required = false, description = "Noms de lieux, par exemple Ubu") List<String> places,
             @McpToolParam(required = false, description = "Sources : shotgun ou instagram") List<String> sources
     ) {
-        return searchTool.searchEvents(city, dateFrom, dateTo, text, tags, places, sources);
+        // Pas de ToolContext : hors du chat, aucun lien de navigation n'est produit.
+        return searchTool.searchEvents(city, dateFrom, dateTo, text, tags, places, sources, null);
     }
 }

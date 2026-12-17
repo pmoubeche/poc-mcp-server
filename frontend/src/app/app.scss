@@ -19,8 +19,30 @@
   }
 }
 
-.chat-toggle {
+.account {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+
+  .who {
+    color: var(--ev-text-2);
+    font-weight: 500;
+  }
+
+  .link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--ev-accent);
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+}
+
+.chat-toggle {
   display: flex;
   align-items: center;
   gap: 6px;

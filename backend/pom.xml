@@ -62,6 +62,42 @@
             <artifactId>spring-ai-session-advisor</artifactId>
         </dependency>
 
+        <!-- MOCK-CIBLE:postgres / MOCK-CIBLE:spring-session / MOCK-CIBLE:spring-ai-session — dépendances de la cible
+             AUJOURD'HUI : aucune base de données ; tout est en mémoire.
+             CIBLE       : décommenter ces dépendances à l'étape 1 de docs/migration-cible.md, SAUF
+                           spring-ai-starter-model-session-jdbc, à décommenter à l'étape 3.
+                           Pas de balise version : versions gérées par spring-boot-dependencies et spring-ai-bom.
+             À FAIRE AVEC : le bloc « MOCK-CIBLE » de backend/src/main/resources/application.yml.
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-session-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-session-jdbc</artifactId>
+        </dependency>
+
+             Tests d'intégration contre un vrai PostgreSQL : spring-boot-testcontainers et
+             org.testcontainers:testcontainers-postgresql, en scope test. -->
+
         <!-- Serveur MCP (Streamable HTTP sur Spring MVC) : expose les outils de lecture à des clients IA tiers -->
         <dependency>
             <groupId>org.springframework.ai</groupId>

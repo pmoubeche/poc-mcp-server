@@ -13,16 +13,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Exposition du serveur MCP : URL publique, contrôles Origin/Host et OAuth.
+ * Sécurité du POC : URL publique, contrôles Origin/Host du serveur MCP, OAuth et comptes simulés.
  *
  * @param publicUrl URL du back vue par les clients MCP : {@code http://localhost:8080} en local,
  *                  {@code https://…} derrière ngrok ou un reverse proxy
  * @param mcp       contrôles des en-têtes sur {@code /mcp}
- * @param oauth     serveur d'autorisation et compte de démonstration
+ * @param oauth     serveur d'autorisation
+ * @param accounts  comptes simulés du chat et de la page de connexion
  */
 @Validated
 @ConfigurationProperties("poc")
-public record PocSecurityProperties(@NotNull URI publicUrl, @Valid @NotNull Mcp mcp, @Valid @NotNull OAuth oauth) {
+public record PocSecurityProperties(@NotNull URI publicUrl, @Valid @NotNull Mcp mcp, @Valid @NotNull OAuth oauth,
+                                    @Valid @NotNull Accounts accounts) {
 
     /**
      * @param allowedOrigins origines de navigateur acceptées ({@code :*} = tout port), contre le DNS rebinding
@@ -35,15 +37,27 @@ public record PocSecurityProperties(@NotNull URI publicUrl, @Valid @NotNull Mcp 
      * @param embeddedAuthorizationServer {@code true} : le back sert aussi de serveur d'autorisation ;
      *                                    {@code false} : serveur externe (Keycloak, Entra ID…) désigné par {@code issuer}
      * @param issuer                      émetteur des jetons (claim {@code iss}) et URL de découverte OAuth
-     * @param userName                    compte de démonstration du serveur intégré
-     * @param userPassword                son mot de passe (backend/.env) ; obligatoire avec le serveur intégré
      * @param allowedRedirectOrigins      origines de redirection acceptées à l'enregistrement dynamique d'un client
      *                                    ({@code :*} = tout port, {@code *.} = tout sous-domaine)
      * @param accessTokenTtl              durée de vie des jetons d'accès délivrés aux clients enregistrés
      */
-    public record OAuth(boolean embeddedAuthorizationServer, @NotBlank String issuer, @NotBlank String userName,
-                        String userPassword, @NotEmpty List<String> allowedRedirectOrigins,
-                        @NotNull Duration accessTokenTtl) {
+    public record OAuth(boolean embeddedAuthorizationServer, @NotBlank String issuer,
+                        @NotEmpty List<String> allowedRedirectOrigins, @NotNull Duration accessTokenTtl) {
+    }
+
+    /**
+     * Comptes simulés (voir {@link AccountsConfig}) ; les mots de passe viennent de backend/.env.
+     * <p>
+     * MOCK-CIBLE:comptes — À SUPPRIMER (ce record et le composant {@code accounts} de PocSecurityProperties)
+     * une fois les comptes remplacés. Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
+     *
+     * @param userName      compte « utilisateur » : lit, et crée des événements
+     * @param userPassword  son mot de passe, obligatoire
+     * @param adminName     compte « administrateur » : peut aussi modifier et supprimer
+     * @param adminPassword son mot de passe, obligatoire
+     */
+    public record Accounts(@NotBlank String userName, String userPassword,
+                           @NotBlank String adminName, String adminPassword) {
     }
 
     /** Identifiant de la ressource protégée (RFC 8707), attendu dans le claim {@code aud} des jetons. */

@@ -24,8 +24,11 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.session.EventFilter;
+import org.springframework.ai.session.CreateSessionRequest;
+import org.springframework.ai.session.Session;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 /**
@@ -53,18 +56,25 @@ public class AssistantService {
             N'invente jamais d'événement : ne cite que ceux renvoyés par les outils. Si aucun ne correspond, dis-le.
             Réponds en français, de façon concise.""";
 
+    /** Métadonnée de la conversation : l'utilisateur à qui elle appartient (voir {@link #checkOwner}). */
+    // MOCK-CIBLE:spring-ai-session — RIEN À CHANGER ici : avec le dépôt JDBC, la métadonnée est stockée en base avec
+    // la conversation ; elle permet aussi de lister « mes conversations » (findByMetadata). Bloc principal : backend/src/main/java/org/example/poc/config/SessionConfig.java
+    static final String OWNER = "owner";
+
     private static final String DEFAULT_PROPOSAL_TEXT = "Voici ce que je propose. Vérifiez, puis confirmez ou annulez :";
 
     private final ChatClient chatClient;
     private final Semaphore llmSlots;
     private final AssistantProperties properties;
     private final PendingActionService pendingActions;
+    private final SessionService sessions;
 
     public AssistantService(ChatClient.Builder builder, EventSearchTool searchTool, EventProposalTool proposalTool,
                             SessionService sessions,
                             PendingActionService pendingActions, AssistantProperties properties) {
         this.properties = properties;
         this.pendingActions = pendingActions;
+        this.sessions = sessions;
         this.llmSlots = new Semaphore(properties.maxConcurrentRequests(), true);
         // Construit une seule fois : le ChatClient est thread-safe et réutilisable.
         this.chatClient = builder
@@ -76,22 +86,29 @@ public class AssistantService {
                 .build();
     }
 
-    public AssistantResponse chat(String conversationId, String message) {
+    /**
+     * Un tour de conversation pour l'utilisateur connecté.
+     *
+     * @throws ConversationNotFoundException si la conversation appartient à un autre utilisateur
+     */
+    public AssistantResponse chat(String conversationId, String message, Authentication user) {
         String id = conversationId != null ? conversationId : UUID.randomUUID().toString();
+        checkOwner(id, user);
         acquireSlot();
         long start = System.nanoTime();
-        // Les outils d'écriture y déposent leurs propositions ; le ToolContext n'est jamais envoyé au modèle.
-        ProposedActions proposed = new ProposedActions(id, pendingActions);
+        // Les outils y lisent l'utilisateur et y déposent leurs propositions et liens ; le ToolContext n'est jamais
+        // envoyé au modèle.
+        ChatTurn turn = new ChatTurn(id, user, pendingActions);
         try {
             ChatResponse response = chatClient.prompt()
                     .system(instructions(LocalDate.now()))
                     .user(message)
                     .advisors(SessionAdvisors.session(id))
-                    .toolContext(Map.of(ProposedActions.TOOL_CONTEXT_KEY, proposed))
+                    .toolContext(Map.of(ChatTurn.TOOL_CONTEXT_KEY, turn))
                     .call()
                     .chatResponse();
             logUsage(id, response, start);
-            List<AssistantAction> actions = proposed.actions();
+            List<AssistantAction> actions = turn.actions();
             String content = response != null && response.getResult() != null
                     ? response.getResult().getOutput().getText()
                     : null;
@@ -101,13 +118,28 @@ public class AssistantService {
                 }
                 content = DEFAULT_PROPOSAL_TEXT;
             }
-            return new AssistantResponse(id, UUID.randomUUID().toString(), content, actions,
+            return new AssistantResponse(id, UUID.randomUUID().toString(), content, actions, turn.links(),
                     AssistantResponse.Status.COMPLETE);
         } catch (RuntimeException e) {
             log.warn("Échec de l'appel au LLM (conversation {}) : {}", id, e.toString());
             throw new LlmUnavailableException(e);
         } finally {
             llmSlots.release();
+        }
+    }
+
+    /**
+     * Crée la conversation au nom de l'utilisateur, ou vérifie qu'elle est bien la sienne : un identifiant de
+     * conversation ne suffit pas pour lire l'historique d'un autre.
+     */
+    private void checkOwner(String conversationId, Authentication user) {
+        Session session = sessions.findOrCreate(CreateSessionRequest.builder()
+                .id(conversationId)
+                .metadata(OWNER, user.getName())
+                .build());
+        if (!user.getName().equals(session.metadata().get(OWNER))) {
+            log.warn("{} a demandé la conversation {}, qui ne lui appartient pas", user.getName(), conversationId);
+            throw new ConversationNotFoundException();
         }
     }
 

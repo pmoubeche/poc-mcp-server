@@ -6,12 +6,13 @@ d'événements simulé en mémoire. Le même back expose aussi un serveur MCP en
 par OAuth 2.1, pour des clients IA tiers (Mistral, ChatGPT, Claude…). Base : commit `019b334` d'event-finder.
 
 ```
-Angular (chat widget)  →  /api/assistant/chat  →  AssistantService (ChatClient + mémoire + outils)  →  llama-server
-                                                        ├→ EventSearchTool   (lecture)  ─┐
-                                                        └→ EventProposalTool (écriture) ─┤→ EventService (InMemoryEventService)
-                       →  /api/assistant/actions/{id}/confirm|cancel  →  PendingActionService ─┤
-Client MCP tiers       →  POST /mcp + jeton  →  EventMcpTools (searchEvents) → EventSearchTool ──┘
-                       →  /oauth2/* , /login  →  serveur d'autorisation intégré (jetons JWT)
+Angular (session + CSRF) →  /api/assistant/chat  →  AssistantService (ChatClient + mémoire + outils)  →  llama-server
+                                                        ├→ EventSearchTool   (lecture, + lien SHOW_EVENTS) ─┐
+                                                        └→ EventProposalTool (droits ? → EventCommand)  ────┤
+                         →  /api/assistant/actions/{id}/confirm|cancel  →  PendingActionService             │
+                                                        └→ EventActionExecutor ──→ EventService (@PreAuthorize) ┘
+Client MCP tiers         →  POST /mcp + jeton  →  EventMcpTools (searchEvents) → EventSearchTool
+                         →  /oauth2/* , /login  →  serveur d'autorisation intégré (jetons JWT)
 ```
 
 ## Architecture cible
@@ -28,18 +29,49 @@ aujourd'hui avec llama-server, et Core BigData n'y est pas branché.
 Le LLM lit directement (`searchEvents`), mais n'écrit jamais : créer, modifier ou supprimer un
 événement passe par une confirmation dans la fenêtre de chat.
 
-1. Les outils `proposeEventCreation`, `proposeEventUpdate` et `proposeEventDeletion` valident les
-   arguments, vérifient que l'événement existe, puis enregistrent une action en attente dans
-   `PendingActionService`. Ils ne modifient rien et répondent au modèle que l'action attend l'utilisateur.
-2. La réponse du chat contient `actions` : un identifiant et un libellé par action. Le front affiche
-   une carte avec les boutons Confirmer et Annuler.
-3. Seul `POST /api/assistant/actions/{id}/confirm` exécute l'action. Le navigateur n'envoie que
-   l'identifiant et la conversation : le contenu de l'action est relu côté serveur et ne peut pas être
-   modifié entre la proposition et la confirmation.
-4. Une action est liée à sa conversation, à usage unique (un double clic reçoit 409), et expire
-   après 15 minutes (`assistant.action-ttl`).
-5. La décision est ajoutée à l'historique de la conversation : au tour suivant, le modèle sait ce qui
-   a été fait ou annulé.
+| Étape | Qui | Ce qui se passe |
+|---|---|---|
+| 1. Proposer | outil typé (`proposeEventCreation`, `…Update`, `…Deletion`) | Vérifie les **droits** de l'utilisateur connecté, valide, puis enregistre un `EventCommand` (données, pas de code) et un libellé construit par le serveur. Rien n'est modifié. Sans le droit : pas de proposition, le modèle explique le refus. |
+| 2. Afficher | front | Carte Confirmer / Annuler (`actions` de la réponse). |
+| 3. Décider | `POST /api/assistant/actions/{id}/confirm` | Le navigateur n'envoie que l'identifiant : la commande est relue côté serveur. Contrôles : même conversation, même utilisateur, non expirée (15 min), **usage unique** (comparer-et-écrire : un double clic reçoit 409). |
+| 4. Exécuter | `EventActionExecutor` → `EventService` | Avec les droits de l'utilisateur : `@PreAuthorize` sur le service est le dernier rempart, quel que soit l'appelant. |
+| 5. Tracer | `PendingActionRepository` | Statut (`EXECUTED`, `FAILED`, `CANCELLED`), date et résultat gardés 24 h ; la décision est ajoutée à l'historique de la conversation. |
+| 6. Suite | front | Liens sans confirmation (`ClientAction`) : « Afficher ces N événements » filtre la liste, « Voir l'événement » la fait défiler jusqu'à lui. |
+
+### Comptes et droits (simulés)
+
+| Compte | Variables | Lire | Créer | Modifier / supprimer |
+|---|---|---|---|---|
+| `demo` | `POC_OAUTH_USER` / `POC_OAUTH_PASSWORD` | ✅ | ✅ | ❌ (refus expliqué par l'assistant) |
+| `admin` | `POC_ADMIN_USER` / `POC_ADMIN_PASSWORD` | ✅ | ✅ | ✅ |
+
+Règles dans `EventPermissions` (comme event-finder : créer = USER, modifier/supprimer = ADMIN).
+La liste des événements reste lisible sans compte ; le chat exige d'être connecté (401 sinon).
+Connexion par la page `/login` du back (session par cookie, jeton CSRF `XSRF-TOKEN` renvoyé par Angular).
+Une conversation appartient à son utilisateur : un autre compte qui la réutilise reçoit 404.
+
+### Simulé aujourd'hui → cible : repère `MOCK-CIBLE`
+
+Chaque mock porte en commentaire le repère `MOCK-CIBLE:<sujet>`, dans un format fixe (`AUJOURD'HUI`, `CIBLE`,
+`DÉCISION HUMAINE`, `NE PAS CHANGER`, `VÉRIFIER`…) pensé pour être repris par une personne ou un autre LLM.
+Plan pas à pas, ordre des étapes et invariants de sécurité : [docs/migration-cible.md](docs/migration-cible.md).
+Point d'entrée des assistants de code : [AGENTS.md](AGENTS.md). Une recherche globale trouve tous les repères :
+
+```powershell
+git grep -n --untracked "MOCK-CIBLE"
+```
+
+IntelliJ : Find in Files (Ctrl+Maj+F) sur `MOCK-CIBLE`, ou les ajouter à la vue TODO
+(Settings › Editor › TODO › motif `\bMOCK-CIBLE\b.*`). Pour un seul sujet : `MOCK-CIBLE:postgres`, etc.
+
+| Repère | Simulé aujourd'hui | Cible | Où |
+|---|---|---|---|
+| `MOCK-CIBLE:comptes` | 2 comptes en mémoire (`.env`) | Table des utilisateurs ou fournisseur d'identité (`oauth2Login`) | `AccountsConfig`, `EventPermissions`, `PocSecurityProperties`, `application.yml`, `.env.example`, front (`auth.store`, widget) |
+| `MOCK-CIBLE:spring-session` | Session HTTP en mémoire (Tomcat) | Spring Session JDBC sur PostgreSQL, sans code à changer | `AccountsConfig`, `WebSecurityConfig`, `pom.xml`, `application.yml`, `auth.store` |
+| `MOCK-CIBLE:postgres` | Actions en attente et événements en mémoire | Table `pending_action` (DDL et SQL fournis) ; événements d'event-finder | `InMemoryPendingActionRepository`, `PendingActionRepository`, `PendingActionService`, `InMemoryEventService`, `EventService`, `pom.xml`, `application.yml`, `.env.example` |
+| `MOCK-CIBLE:spring-ai-session` | Conversations en mémoire | Dépôt JDBC des sessions Spring AI | `SessionConfig`, `AssistantService`, `pom.xml`, `application.yml`, `chat.store` |
+| `MOCK-CIBLE:oauth` | Clients, autorisations et clés du serveur d'autorisation en mémoire | Fournisseur d'identité, ou classes `Jdbc*` de Spring Authorization Server | `AuthorizationServerConfig` |
+
 
 ## Serveur MCP (lecture seule)
 
@@ -102,11 +134,12 @@ après un redémarrage du back, il faut reconnecter le connecteur.
 
 ## Lancer
 
-1. Secrets : copier `backend/.env.example` en `backend/.env` et renseigner `LLM_API_KEY` et
-   `POC_OAUTH_PASSWORD` (le back refuse de démarrer sans ce dernier).
+1. Secrets : copier `backend/.env.example` en `backend/.env` et renseigner `LLM_API_KEY`,
+   `POC_OAUTH_PASSWORD` et `POC_ADMIN_PASSWORD` (le back refuse de démarrer sans ces deux derniers).
 2. Back-end (port 8080) : `cd backend` puis `.\mvnw.cmd spring-boot:run`
 3. Front-end (port 4200) : `cd frontend`, `npm install`, puis `npm start`
-4. Ouvrir http://localhost:4200 et cliquer sur « Assistant IA ».
+4. Ouvrir http://localhost:4200, « Se connecter » (`demo` ou `admin`), puis « Assistant IA ».
+   Le proxy d'`ng serve` relaie `/api`, `/login` et `/logout` vers le back : même origine, cookie de session partagé.
 
 Tests du back-end, sans LLM ni réseau (modèle scripté) : `cd backend` puis `.\mvnw.cmd test`
 
@@ -123,7 +156,8 @@ Tests du back-end, sans LLM ni réseau (modèle scripté) : `cd backend` puis `.
 | `MCP_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*` | Origines de navigateur acceptées sur `/mcp` |
 | `MCP_ALLOWED_HOSTS` | `localhost:*,127.0.0.1:*` | En-têtes `Host` acceptés sur `/mcp`, en plus de l'hôte de `POC_PUBLIC_URL` |
 | `POC_PUBLIC_URL` | `http://localhost:8080` | URL publique du back (`https://…` derrière ngrok ou un proxy) |
-| `POC_OAUTH_USER` / `POC_OAUTH_PASSWORD` | `demo` / (vide, obligatoire) | Compte de connexion du serveur d'autorisation intégré |
+| `POC_OAUTH_USER` / `POC_OAUTH_PASSWORD` | `demo` / (vide, obligatoire) | Compte simulé `USER` : chat et serveur d'autorisation intégré |
+| `POC_ADMIN_USER` / `POC_ADMIN_PASSWORD` | `admin` / (vide, obligatoire) | Compte simulé `USER` + `ADMIN` |
 | `POC_OAUTH_REDIRECT_ORIGINS` | localhost, Claude, ChatGPT, Mistral | Redirections acceptées à l'enregistrement d'un client (`:*` tout port, `*.` tout sous-domaine) |
 | `POC_OAUTH_ACCESS_TOKEN_TTL` | `PT1H` | Durée de vie des jetons d'accès |
 | `POC_OAUTH_EMBEDDED` / `POC_OAUTH_ISSUER` | `true` / `POC_PUBLIC_URL` | Serveur d'autorisation intégré, ou émetteur externe |
@@ -146,23 +180,26 @@ historique limité à 10 messages. Le back journalise la durée et les tokens de
   payload renvoyé par le navigateur.
 - Validation des entrées, erreurs au format ProblemDetail, nombre d'appels simultanés au LLM borné,
   threads virtuels. Le front affiche les erreurs au lieu de les masquer.
-- Retirés : la sécurité JWT de l'API du chat (POC local ; seul `/mcp` exige un jeton),
-  `angular-tabler-icons` (incompatible avec Angular 22, remplacé par des SVG).
+- Droits repris d'event-finder (créer = USER, modifier/supprimer = ADMIN), mais vérifiés aussi sur
+  le service (`@PreAuthorize`) : dans le commit, l'endpoint d'action appelait le service sans contrôle.
+- Le commit faisait écrire au LLM `{type, label, payload}` : ici des outils typés, un libellé construit
+  par le serveur à partir de la commande, et des liens de navigation (`ClientAction`).
+- Retirés : la sécurité JWT de l'API du chat (remplacée par une session par cookie + CSRF ; seul
+  `/mcp` exige un jeton), `angular-tabler-icons` (incompatible avec Angular 22, remplacé par des SVG).
 
 ## Limites connues du POC
 
-- Serveur d'autorisation de démonstration : un seul compte, pas d'écran de consentement (le client
+- Serveur d'autorisation de démonstration : comptes simulés, pas d'écran de consentement (le client
   ne demande aucun scope), clés, clients et autorisations en mémoire. En production : le fournisseur
   d'identité de l'entreprise, des scopes par outil et des clés persistantes.
 - `mcp-security` est un projet communautaire en 0.1.x, non officiel. Son point d'entrée 401 écrit
   `resource_metadata` sans guillemets : il est remplacé ici (`ResourceMetadataEntryPoint`).
 - Résultats d'outils à traiter comme non fiables par les clients : les vraies données viendront de
   sites tiers (risque d'injection de prompt chez le client).
-- API du chat sans authentification, donc réservée au réseau local : derrière ngrok ou un proxy,
-  `/api/**` répond 403 (adresse du client lue dans `X-Forwarded-For`). Une conversation n'est liée à
-  aucun utilisateur ; avec une vraie authentification, une action en attente doit aussi être liée à
-  l'utilisateur qui l'a reçue.
-- Actions en attente gardées en RAM : à mettre en base pour plusieurs instances du back.
+- API du chat réservée au réseau local : derrière ngrok ou un proxy, `/api/**` répond 403 (adresse du
+  client lue dans `X-Forwarded-For`), même connecté.
+- Sessions, conversations et actions en attente en RAM : un seul back, tout est perdu au redémarrage
+  (voir « Simulé aujourd'hui → cible » pour PostgreSQL et Spring Session).
 - Le petit modèle écrit parfois « Confirmer » en Markdown ou formule la proposition de façon
   ambiguë ; la carte d'action, elle, reste la référence.
 - Réponses non streamées : l'utilisateur attend la réponse complète (4 à 17 s mesurées avec un outil).
