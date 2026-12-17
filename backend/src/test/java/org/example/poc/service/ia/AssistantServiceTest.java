@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.example.poc.PostgresTestConfig;
 import org.example.poc.model.EventModel;
 import org.example.poc.model.ia.AssistantAction;
 import org.example.poc.model.ia.AssistantAction.ActionType;
@@ -31,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -41,6 +43,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 /** L'assistant face à un modèle scripté : ni llama-server, ni réseau, ni clé. */
 @SpringBootTest(properties = {"spring.ai.model.chat=none", "poc.accounts.user-password=test",
         "poc.accounts.admin-password=test"})
+@Import(PostgresTestConfig.class)
 class AssistantServiceTest {
 
     static final String NEW_EVENT_TITLE = "Jazz test " + System.nanoTime();

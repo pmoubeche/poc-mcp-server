@@ -42,7 +42,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "poc.accounts.user-name=" + SecuredServerTestSupport.USER,
         "poc.accounts.user-password=" + SecuredServerTestSupport.PASSWORD,
         "poc.accounts.admin-password=" + SecuredServerTestSupport.PASSWORD})
-@Import(SecuredServerTestSupport.UnusedChatModel.class)
+@Import({SecuredServerTestSupport.UnusedChatModel.class, PostgresTestConfig.class})
 public abstract class SecuredServerTestSupport {
 
     protected static final String USER = "demo";

@@ -1,0 +1,3 @@
+# Changesets du schéma de la base « poc », joués dans l'ordre au démarrage du back.
+# Un changeset appliqué ne se modifie plus : toute évolution passe par un nouveau fichier.
+databaseChangeLog: []

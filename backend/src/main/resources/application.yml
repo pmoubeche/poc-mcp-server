@@ -16,25 +16,15 @@ spring:
   mvc:
     problemdetails:
       enabled: true
-  # MOCK-CIBLE:postgres / MOCK-CIBLE:spring-session — configuration de la cible, prête mais commentée
-  # AUJOURD'HUI : aucune base de données ; tout est en mémoire.
-  # CIBLE       : décommenter datasource, flyway et session à l'étape 1 de docs/migration-cible.md, en même temps
-  #               que les dépendances du bloc « MOCK-CIBLE » de backend/pom.xml.
-  #               Variables DB_URL, DB_USER, DB_PASSWORD dans backend/.env (modèle : backend/.env.example).
-  # datasource:
-  #   url: ${DB_URL:jdbc:postgresql://localhost:5432/poc}
-  #   username: ${DB_USER:poc}
-  #   password: ${DB_PASSWORD:}
-  # flyway:
-  #   # Migrations dans src/main/resources/db/migration : pending_action, SPRING_SESSION*, sessions Spring AI,
-  #   # tables OAuth si le serveur d'autorisation intégré est gardé (scripts indiqués dans chaque MOCK-CIBLE).
-  #   enabled: true
-  # session:
-  #   # Session HTTP de connexion dans PostgreSQL (tables créées par Flyway, pas au démarrage).
-  #   jdbc:
-  #     initialize-schema: never
-  #     cleanup-cron: "0 */10 * * * *"
-  #   timeout: 8h
+  datasource:
+    # Base « poc » (README, « Base de données ») ; DB_URL, DB_USER, DB_PASSWORD dans backend/.env.
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/poc}
+    username: ${DB_USER:poc}
+    password: ${DB_PASSWORD:}
+  liquibase:
+    # Schéma géré uniquement par Liquibase (changesets SQL, comme event-finder) : ne jamais modifier un changeset
+    # déjà appliqué, en ajouter un nouveau.
+    change-log: classpath:/db/changelog/db.changelog-master.yaml
   ai:
     model:
       # Seul le modèle de chat sert ; on n'active pas les autres clients OpenAI.
