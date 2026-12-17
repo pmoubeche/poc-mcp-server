@@ -82,6 +82,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-session-jdbc</artifactId>
         </dependency>
+        <!-- Conversations du chat (API Session de Spring AI) dans PostgreSQL (tables ai_session*) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-session-jdbc</artifactId>
+        </dependency>
 
         <!-- Serveur MCP (Streamable HTTP sur Spring MVC) : expose les outils de lecture à des clients IA tiers -->
         <dependency>

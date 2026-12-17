@@ -57,8 +57,6 @@ public class AssistantService {
             Réponds en français, de façon concise.""";
 
     /** Métadonnée de la conversation : l'utilisateur à qui elle appartient (voir {@link #checkOwner}). */
-    // MOCK-CIBLE:spring-ai-session — RIEN À CHANGER ici : avec le dépôt JDBC, la métadonnée est stockée en base avec
-    // la conversation ; elle permet aussi de lister « mes conversations » (findByMetadata). Bloc principal : backend/src/main/java/org/example/poc/config/SessionConfig.java
     static final String OWNER = "owner";
 
     private static final String DEFAULT_PROPOSAL_TEXT = "Voici ce que je propose. Vérifiez, puis confirmez ou annulez :";

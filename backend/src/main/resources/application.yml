@@ -30,6 +30,11 @@ spring:
       # Session HTTP de connexion dans PostgreSQL (cookie SESSION) ; tables créées par Liquibase, pas au démarrage.
       initialize-schema: never
   ai:
+    session:
+      repository:
+        jdbc:
+          # Conversations du chat dans PostgreSQL (tables ai_session*) ; créées par Liquibase, pas au démarrage.
+          initialize-schema: never
     model:
       # Seul le modèle de chat sert ; on n'active pas les autres clients OpenAI.
       embedding: none
@@ -101,9 +106,7 @@ assistant:
   # À aligner sur le nombre de slots de llama-server (option -np).
   max-concurrent-requests: ${LLM_MAX_CONCURRENT:2}
   queue-timeout: PT30S
-  # Durée de vie d'une conversation.
-  # MOCK-CIBLE:spring-ai-session — À GARDER avec le dépôt JDBC. Bloc principal :
-  # backend/src/main/java/org/example/poc/config/SessionConfig.java
+  # Durée de vie d'une conversation (purgée ensuite de la base).
   session-ttl: PT2H
   # Délai pour confirmer une action proposée par le LLM (création, modification, suppression).
   action-ttl: PT15M

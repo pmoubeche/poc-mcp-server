@@ -130,10 +130,7 @@ export const ChatStore = signalStore(
               ),
               catchError((error: unknown) => {
                 authStore.signedOut(error);
-                // Conversation inconnue (back redémarré, autre utilisateur) : le message suivant en ouvrira une autre.
-                // MOCK-CIBLE:spring-ai-session — À GARDER : avec les conversations dans PostgreSQL, le redémarrage ne
-                // les perd plus, mais ce 404 reste possible (conversation expirée ou d'un autre utilisateur).
-                // Bloc principal : backend/src/main/java/org/example/poc/config/SessionConfig.java
+                // Conversation inconnue (expirée, ou d'un autre utilisateur) : le message suivant en ouvrira une autre.
                 const lost = error instanceof HttpErrorResponse && error.status === 404;
                 patchState(store, {
                   messages: [...store.messages(), assistantMessage(errorMessage(error), Status.ERROR)],
