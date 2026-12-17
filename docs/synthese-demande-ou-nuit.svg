@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="300" viewBox="0 0 680 300" role="img">
+<title>Synthèse : à la demande ou la nuit</title>
+<desc>À la demande, en quelques secondes dans le chat : la question déclenche un @Tool avec ToolContext, qui appelle Core BigData pour une requête ou un agrégat, puis la réponse s'affiche en texte ou en graphique. La nuit, en plusieurs minutes hors du chat : un planificateur lance la tâche de nuit, qui lit tout par lots, le LLM résume 100 lots, et le résumé est stocké chez Core BigData, où le chat le relit le jour.</desc>
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .th { font-size: 14px; font-weight: 600; }
+  .ts { font-size: 12px; font-weight: 400; }
+  .label { font-size: 12px; fill: #5F5E5A; }
+  .teal rect { fill: #E1F5EE; stroke: #1D9E75; }
+  .teal .th { fill: #085041; } .teal .ts { fill: #0F6E56; }
+  .coral rect { fill: #FAECE7; stroke: #D85A30; }
+  .coral .th { fill: #712B13; } .coral .ts { fill: #993C1D; }
+  .purple rect { fill: #EEEDFE; stroke: #7F77DD; }
+  .purple .th { fill: #3C3489; } .purple .ts { fill: #534AB7; }
+  .arr { fill: none; stroke: #5F5E5A; stroke-width: 1.5; }
+  .arr-dashed { fill: none; stroke: #5F5E5A; stroke-width: 1.5; stroke-dasharray: 4 3; }
+</style>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+
+<rect x="0" y="0" width="680" height="300" rx="12" fill="#FFFFFF"/>
+
+<text class="label" x="40" y="36">À la demande : quelques secondes, dans le chat</text>
+<g class="teal"><rect x="40" y="50" width="135" height="56" rx="8"/><text class="th" x="107" y="70" text-anchor="middle" dominant-baseline="central">Question</text><text class="ts" x="107" y="88" text-anchor="middle" dominant-baseline="central">« tags du mois »</text></g>
+<g class="teal"><rect x="195" y="50" width="135" height="56" rx="8"/><text class="th" x="262" y="70" text-anchor="middle" dominant-baseline="central">@Tool</text><text class="ts" x="262" y="88" text-anchor="middle" dominant-baseline="central">+ ToolContext</text></g>
+<g class="purple"><rect x="350" y="50" width="135" height="56" rx="8"/><text class="th" x="417" y="70" text-anchor="middle" dominant-baseline="central">Core BigData</text><text class="ts" x="417" y="88" text-anchor="middle" dominant-baseline="central">requête ou agrégat</text></g>
+<g class="teal"><rect x="505" y="50" width="135" height="56" rx="8"/><text class="th" x="572" y="70" text-anchor="middle" dominant-baseline="central">Réponse</text><text class="ts" x="572" y="88" text-anchor="middle" dominant-baseline="central">texte, graphique</text></g>
+<line class="arr" x1="175" y1="78" x2="193" y2="78" marker-end="url(#arrow)"/>
+<line class="arr" x1="330" y1="78" x2="348" y2="78" marker-end="url(#arrow)"/>
+<line class="arr" x1="485" y1="78" x2="503" y2="78" marker-end="url(#arrow)"/>
+
+<path class="arr-dashed" d="M572 174 V140 H417 V108" marker-end="url(#arrow)"/>
+<text class="label" x="584" y="157">relu le jour</text>
+
+<text class="label" x="40" y="160">La nuit : plusieurs minutes, hors du chat</text>
+<g class="coral"><rect x="40" y="176" width="135" height="56" rx="8"/><text class="th" x="107" y="196" text-anchor="middle" dominant-baseline="central">Planificateur</text><text class="ts" x="107" y="214" text-anchor="middle" dominant-baseline="central">chaque nuit</text></g>
+<g class="coral"><rect x="195" y="176" width="135" height="56" rx="8"/><text class="th" x="262" y="196" text-anchor="middle" dominant-baseline="central">Tâche de nuit</text><text class="ts" x="262" y="214" text-anchor="middle" dominant-baseline="central">lit tout, par lots</text></g>
+<g class="coral"><rect x="350" y="176" width="135" height="56" rx="8"/><text class="th" x="417" y="196" text-anchor="middle" dominant-baseline="central">LLM par lots</text><text class="ts" x="417" y="214" text-anchor="middle" dominant-baseline="central">100 lots résumés</text></g>
+<g class="coral"><rect x="505" y="176" width="135" height="56" rx="8"/><text class="th" x="572" y="196" text-anchor="middle" dominant-baseline="central">Résumé stocké</text><text class="ts" x="572" y="214" text-anchor="middle" dominant-baseline="central">daté, chez Core</text></g>
+<line class="arr" x1="175" y1="204" x2="193" y2="204" marker-end="url(#arrow)"/>
+<line class="arr" x1="330" y1="204" x2="348" y2="204" marker-end="url(#arrow)"/>
+<line class="arr" x1="485" y1="204" x2="503" y2="204" marker-end="url(#arrow)"/>
+
+<text class="label" x="40" y="268">Le jour, le chat lit le résumé déjà prêt : la réponse reste instantanée</text>
+</svg>

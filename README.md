@@ -121,6 +121,77 @@ et à rédiger.
 La taille de contexte (≈ 128 k tokens) et les 80 tokens par événement sont des ordres de grandeur, pas des
 mesures. La conclusion reste la même avec un modèle deux fois plus grand.
 
+## Synthèse : tool, ToolContext ou serveur MCP ?
+
+Résumé des sections précédentes, pour décider où placer chaque fonction IA, côté Java/Angular et côté API
+Core BigData, à la demande comme la nuit.
+
+En une phrase : un `@Tool` sert notre chat ; le `ToolContext` lui passe ce que le back sait et que le LLM
+ne doit ni voir ni inventer ; un serveur MCP sert les IA des autres, chez celui qui a les données.
+
+| | `@Tool` (Spring AI) | `ToolContext` | Serveur MCP |
+|---|---|---|---|
+| Ce que c'est | Méthode Java que le LLM de notre chat peut appeler | Données passées par le back à l'outil, jamais envoyées au LLM | Outils publiés sur le réseau, selon le protocole MCP |
+| Appelé par | Notre `ChatClient` | Accompagne chaque appel d'un `@Tool` | Un client IA externe : Le Chat, ChatGPT, Claude, agents Mistral |
+| Sait qui est l'utilisateur | Par le `ToolContext` | Oui : `ChatTurn` (utilisateur, conversation) | Oui, par le jeton OAuth |
+| Agit sur l'IHM (liens, carte Confirmer) | Par le `ToolContext` | Oui : `ChatTurn` recueille liens et propositions | Non : le client n'a pas nos écrans |
+| Écriture | Proposer seulement | — | Jamais : lecture seule |
+| Dans le POC | `EventSearchTool`, `EventProposalTool` | `ChatTurn` | `EventMcpTools.searchEvents` |
+
+### Quel outil pour quelle question
+
+![Arbre de décision : une IA externe passe par un serveur MCP chez qui a les données ; notre chat passe par un @Tool, vers l'API REST pour quelques lignes, vers un agrégat pour un calcul sur tout, par une proposition à confirmer pour une écriture, et relit une synthèse préparée la nuit](docs/synthese-decision.svg)
+
+La première question est « qui demande ? », pas « quelle technologie ? ». Notre chat passe toujours par un
+`@Tool` du back ; ce qui change ensuite, c'est la taille de la demande et le moment où elle est calculée.
+
+### Qui fait quoi de chaque côté
+
+![Côté Java/Angular : @Tool + ToolContext pour le chat, /mcp facultatif pour nos données propres, @Scheduled rare la nuit. Côté Core BigData : API REST (données et agrégats), serveur MCP avec les mêmes calculs, tâche de nuit dont l'API REST sert les résumés](docs/synthese-qui-fait-quoi.svg)
+
+- Côté Java/Angular : les `@Tool` du chat, avec le `ToolContext`. Le `/mcp` du back n'a de sens que pour
+  des données propres à l'appli ; une tâche de nuit (`@Scheduled`) aussi.
+- Côté Core BigData : une seule logique (recherche, agrégats, résumés), servie par deux portes, l'API REST
+  pour notre back et un serveur MCP pour les IA externes. C'est déjà le cas dans le POC : `EventMcpTools`
+  et le chat appellent le même `EventSearchTool`.
+
+### À la demande ou la nuit
+
+![À la demande : question, @Tool avec ToolContext, requête ou agrégat chez Core BigData, réponse en quelques secondes. La nuit : planificateur, tâche de nuit par lots, LLM qui résume 100 lots, résumé stocké chez Core BigData et relu le jour par le chat](docs/synthese-demande-ou-nuit.svg)
+
+À la demande, tout ce qui tient en quelques secondes : une requête ciblée ou un agrégat calculé par Core
+BigData. La nuit, ce qui demande au LLM de lire beaucoup de données : le résultat est stocké, et le chat le
+relit le jour comme n'importe quelle donnée.
+
+### Tous les cas d'usage
+
+| Cas d'usage | Quand | Côté Java/Angular | Côté Core BigData | MCP ? |
+|---|---|---|---|---|
+| Chercher quelques événements (« concerts à Rennes ce week-end ») | À la demande | `@Tool` de recherche + `ToolContext` (liens vers les fiches) | REST : recherche filtrée, 20 résultats max | Non |
+| Résumer les prochains événements | À la demande | `@Tool upcomingEvents` | REST : liste bornée | Non |
+| Graphique par ville ou par semaine | À la demande | `@Tool countEvents`, graphique dessiné par Angular | REST : agrégat | Non |
+| Tags les plus fréquents sur 100 000 événements | À la demande | `@Tool topTags` | REST : comptage (`GROUP BY`) | Non |
+| « Résume ce trimestre » | À la demande | `@Tool` qui reçoit totaux et échantillon | REST : totaux + environ 200 événements | Non |
+| Résumé rédigé de tous les événements | La nuit, relu à la demande | `@Tool latestSummary` | Tâche de nuit, résumé servi par REST | Non |
+| Créer, modifier, supprimer | À la demande, après Confirmer | `propose*` + `ToolContext` + carte à confirmer | REST en écriture, appelé après Confirmer | Jamais |
+| Ouvrir une fiche, filtrer la liste | À la demande | Liens `ClientAction` via le `ToolContext` | Aucun | Non |
+| Favoris, préférences (données de l'appli) | À la demande | `@Tool` local, base `poc` | Aucun | Non |
+| Le Chat, ChatGPT ou un agent Mistral lisent les événements | À la demande | Rien | Serveur MCP, mêmes calculs que REST | Oui |
+| Une IA externe lit des données propres à l'appli | À la demande | `/mcp` du back (lecture seule, OAuth) | Aucun | Oui |
+
+`upcomingEvents`, `countEvents`, `topTags` et `latestSummary` sont des exemples : seuls la recherche, les
+`propose*` et les liens existent dans le POC.
+
+### Règles à garder
+
+- Le LLM propose, l'utilisateur confirme : aucune écriture par un `@Tool` sans la carte Confirmer, aucune par
+  MCP.
+- Le `ToolContext` n'existe pas en MCP : l'utilisateur y est connu par le jeton OAuth, et il n'y a ni liens
+  ni propositions.
+- Une seule logique, plusieurs portes : REST, `@Tool` et MCP appellent le même service.
+- Le LLM ne compte jamais et ne reçoit que des résultats bornés : quelques dizaines de lignes, des totaux,
+  ou un résumé préparé la nuit.
+
 ## Le LLM propose, l'utilisateur décide
 
 Le LLM lit directement (`searchEvents`), mais n'écrit jamais : créer, modifier ou supprimer un
