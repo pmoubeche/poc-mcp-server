@@ -14,6 +14,15 @@ Client MCP tiers       →  POST /mcp + jeton  →  EventMcpTools (searchEvents)
                        →  /oauth2/* , /login  →  serveur d'autorisation intégré (jetons JWT)
 ```
 
+## Architecture cible
+
+![Architecture cible : le chat Angular et le ChatClient du back Spring, Mistral Studio relié par MCP au /mcp du back et à l'API Core BigData](docs/architecture-cible.svg)
+
+Dans la cible, Mistral Studio remplace llama-server comme LLM du chat. Ses connecteurs MCP appellent
+aussi le `/mcp` du back (OAuth, lecture seule) et le serveur MCP de l'API Core BigData : les échanges
+entre Core BigData et le back passent par Mistral Studio, pas par un appel direct. Le POC tourne
+aujourd'hui avec llama-server, et Core BigData n'y est pas branché.
+
 ## Le LLM propose, l'utilisateur décide
 
 Le LLM lit directement (`searchEvents`), mais n'écrit jamais : créer, modifier ou supprimer un
