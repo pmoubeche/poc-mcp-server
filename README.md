@@ -77,6 +77,50 @@ Points d'attention :
 - Identité : le back appelle Core BigData avec le jeton de l'utilisateur, relayé ou échangé (RFC 8693). Les
   droits sont donc les mêmes dans le chat et dans les écrans.
 
+### Gros volumes : analyser 50 000 à 100 000 événements
+
+Question : pour résumer 100 000 événements, ou trouver les tags les plus fréquents, vaut-il mieux laisser
+Mistral Studio passer par un serveur MCP, pour ne pas charger le back Java ? Non : ce qui bloque, c'est le
+volume. Aucun LLM ne peut lire 100 000 événements, qu'il soit appelé par le back ou par un agent Mistral.
+Core BigData fait donc les calculs, et le LLM ne reçoit que le résultat.
+
+![Volume en tokens : 100 000 événements font environ 8 millions de tokens, 50 000 environ 4 millions, pour une fenêtre de contexte d'environ 128 000 tokens ; le top 20 des tags fait environ 500 tokens](docs/core-bigdata-volume.svg)
+
+Les événements bruts dépassent de très loin la fenêtre de contexte, alors qu'un résultat déjà calculé y
+tient sans problème.
+
+![Outil Java ou connecteur MCP : dans les deux cas, un appel HTTP à Core BigData, qui compte les tags sur 100 000 lignes et renvoie 20 lignes](docs/core-bigdata-outil-ou-mcp.svg)
+
+Avec ou sans MCP, le travail est le même : la seule différence est qui transmet la requête à Core BigData.
+Le travail lourd se fait chez Core BigData, et le back Java ne fait qu'un appel HTTP qui renvoie environ 2 Ko.
+
+| Demande | Calculé par | Ce que reçoit le LLM |
+|---|---|---|
+| Tags les plus fréquents | Core BigData : comptage SQL (`GROUP BY`) | Top 20 des tags avec leurs nombres, ≈ 500 tokens |
+| Répartition par mois, ville ou catégorie | Core BigData : totaux | Quelques dizaines de lignes |
+| « Résume ce qui se passe ce trimestre » | Core BigData : totaux + un échantillon d'environ 200 événements | ≈ 20 k tokens, réponse en quelques secondes |
+| Résumé rédigé de tous les événements | Tâche de fond par lots, résultat stocké (schéma ci-dessous) | Le résumé final |
+
+Il ne faut jamais demander au LLM de compter : il se trompe, alors que la base ne se trompe pas. Le LLM sert
+à choisir la bonne question, à regrouper les tags proches (« jazz », « Jazz manouche »…) dans le top 200,
+et à rédiger.
+
+![Résumé de 100 000 événements : une tâche de nuit découpe les lignes de Core BigData en 100 lots résumés par le LLM, stocke le résumé final, que le chat lit en une seconde](docs/core-bigdata-resume-par-lots.svg)
+
+| Charge du back Java | |
+|---|---|
+| Recommandé : il transmet la demande « top 20 des tags » | 1 appel HTTP, ≈ 2 Ko : négligeable |
+| À éviter : il télécharge les 100 000 événements | ≈ 100 Mo de données en mémoire et plusieurs secondes, alors que le LLM ne pourrait de toute façon pas les lire |
+
+| Le serveur MCP est-il utile ? | |
+|---|---|
+| Pour le volume, la performance | Non : même requête, même calcul chez Core BigData, même résultat |
+| Si d'autres IA ou des agents Mistral Studio doivent faire ces analyses | Oui : un serveur MCP chez Core BigData, qui propose les mêmes calculs que son API REST |
+| Pour notre chat | Non, il passe toujours par le back : identité de l'utilisateur, carte Confirmer, tests sans LLM |
+
+La taille de contexte (≈ 128 k tokens) et les 80 tokens par événement sont des ordres de grandeur, pas des
+mesures. La conclusion reste la même avec un modèle deux fois plus grand.
+
 ## Le LLM propose, l'utilisateur décide
 
 Le LLM lit directement (`searchEvents`), mais n'écrit jamais : créer, modifier ou supprimer un

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="350" viewBox="0 0 680 350" role="img">
+<title>Volume en tokens comparé à la fenêtre de contexte d'un LLM</title>
+<desc>100 000 événements bruts font environ 8 millions de tokens et 50 000 environ 4 millions, alors que la fenêtre de contexte d'un modèle Mistral est d'environ 128 000 tokens. Le top 20 des tags calculé par Core BigData fait environ 500 tokens.</desc>
+<style>
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .th { font-size: 14px; font-weight: 600; }
+  .t { font-size: 14px; font-weight: 400; fill: #2C2C2A; }
+  .label { font-size: 12px; fill: #5F5E5A; }
+  .coral rect { fill: #FAECE7; stroke: #D85A30; }
+  .coral .th { fill: #712B13; }
+  .gray rect { fill: #F1EFE8; stroke: #888780; }
+  .teal rect { fill: #E1F5EE; stroke: #1D9E75; }
+</style>
+
+<rect x="0" y="0" width="680" height="350" rx="12" fill="#FFFFFF"/>
+
+<text class="label" x="40" y="44">100 000 événements bruts</text>
+<g class="coral"><rect x="40" y="54" width="560" height="28" rx="4"/><text class="th" x="56" y="68" dominant-baseline="central">≈ 8 M tokens</text></g>
+<text class="label" x="40" y="114">50 000 événements bruts</text>
+<g class="coral"><rect x="40" y="124" width="280" height="28" rx="4"/><text class="th" x="56" y="138" dominant-baseline="central">≈ 4 M tokens</text></g>
+<text class="label" x="40" y="184">Fenêtre de contexte d'un modèle Mistral</text>
+<g class="gray"><rect x="40" y="194" width="9" height="28" rx="2"/></g>
+<text class="t" x="62" y="208" dominant-baseline="central">≈ 128 k tokens : 60 fois trop petite pour 100 000 événements</text>
+<text class="label" x="40" y="254">Résultat calculé par Core BigData (top 20 des tags)</text>
+<g class="teal"><rect x="40" y="264" width="3" height="28" rx="1"/></g>
+<text class="t" x="56" y="278" dominant-baseline="central">≈ 500 tokens : tient largement</text>
+
+<text class="label" x="40" y="326">Échelle linéaire · ≈ 80 tokens par événement (titre, date, lieu, tags, description)</text>
+</svg>
