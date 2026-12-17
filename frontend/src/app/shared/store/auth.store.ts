@@ -13,9 +13,6 @@ type AuthState = {
  * L'utilisateur connecté, d'après GET /api/me.
  * La connexion se fait sur la page /login de Spring Security (via le proxy d'ng serve) : session par cookie.
  */
-// MOCK-CIBLE:spring-session — RIEN À CHANGER ici : avec Spring Session JDBC le cookie s'appelle SESSION au lieu de
-// JSESSIONID, mais le front ne le lit jamais (HttpOnly) ; /api/me, /login et /logout restent les mêmes.
-// Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
 export const AuthStore = signalStore(
   { providedIn: 'root' },
   withState<AuthState>({ user: null, checked: false }),

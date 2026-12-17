@@ -65,8 +65,6 @@ class WebSecurityConfig {
                 .csrf(csrf -> csrf.spa())
                 // Page de connexion de Spring Security, commune au chat et au serveur d'autorisation MCP.
                 // Après connexion, retour à la page demandée, ou à la racine (le front, via le proxy d'ng serve).
-                // MOCK-CIBLE:spring-session — RIEN À CHANGER ici avec Spring Session JDBC : formLogin, logout (qui
-                // supprime alors la ligne SPRING_SESSION) et CSRF restent identiques. Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
                 // MOCK-CIBLE:comptes — option B seulement (fournisseur d'identité) : remplacer formLogin par
                 // oauth2Login. Bloc principal : backend/src/main/java/org/example/poc/security/AccountsConfig.java
                 .formLogin(Customizer.withDefaults())

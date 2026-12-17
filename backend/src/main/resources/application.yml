@@ -25,6 +25,10 @@ spring:
     # Schéma géré uniquement par Liquibase (changesets SQL, comme event-finder) : ne jamais modifier un changeset
     # déjà appliqué, en ajouter un nouveau.
     change-log: classpath:/db/changelog/db.changelog-master.yaml
+  session:
+    jdbc:
+      # Session HTTP de connexion dans PostgreSQL (cookie SESSION) ; tables créées par Liquibase, pas au démarrage.
+      initialize-schema: never
   ai:
     model:
       # Seul le modèle de chat sert ; on n'active pas les autres clients OpenAI.

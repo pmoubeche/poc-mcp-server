@@ -11,33 +11,6 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.util.StringUtils;
 
 /*
- * MOCK-CIBLE:spring-session — Session HTTP de connexion gardée en mémoire
- *
- * AUJOURD'HUI    : après POST /login, Spring Security range le contexte de sécurité dans la HttpSession ;
- *                  Tomcat la garde en mémoire (cookie JSESSIONID). Perdue au redémarrage, propre à une instance.
- * CIBLE          : Spring Session JDBC sur PostgreSQL. AUCUN CODE JAVA À ÉCRIRE : seulement de la configuration.
- *   1. backend/pom.xml : décommenter le bloc « MOCK-CIBLE » (spring-boot-starter-session-jdbc,
- *      spring-boot-starter-jdbc, org.postgresql:postgresql, Flyway).
- *   2. Créer backend/src/main/resources/db/migration/V1__spring_session.sql : copier tel quel le fichier
- *      org/springframework/session/jdbc/schema-postgresql.sql du jar org.springframework.session:spring-session-jdbc
- *      (tables SPRING_SESSION et SPRING_SESSION_ATTRIBUTES).
- *   3. backend/src/main/resources/application.yml : décommenter spring.datasource, spring.flyway et spring.session
- *      (spring.session.jdbc.initialize-schema: never, car c'est Flyway qui crée les tables).
- *   4. Recommandé : déclarer un bean PostgreSqlJdbcIndexedSessionRepositoryCustomizer (classe fournie par
- *      spring-session-jdbc) : écriture des attributs en « upsert », sans erreur de clé dupliquée quand deux
- *      requêtes du même navigateur arrivent en même temps.
- *   Effets attendus : la session survit au redémarrage et est partagée entre instances ; le cookie s'appelle
- *   SESSION au lieu de JSESSIONID (le front ne le lit jamais : rien à changer dans Angular).
- * NE PAS CHANGER : - le jeton CSRF reste dans le cookie XSRF-TOKEN (csrf.spa() dans WebSecurityConfig) ;
- *                  - POST /logout répond 204 (le front l'attend) ;
- *                  - ce qui est rangé en session doit être Serializable (le User de Spring Security l'est).
- * VÉRIFIER       : ./mvnw test, en particulier OAuthFlowTest.theChatApiNeedsALoginAndTheCsrfToken
- *                  (connexion, /api/me, CSRF, déconnexion). À la main : se connecter, redémarrer le back,
- *                  recharger la page : toujours connecté.
- * PLAN           : docs/migration-cible.md, étape 1.
- * QUAND C'EST FAIT : supprimer ce bloc et les renvois « MOCK-CIBLE:spring-session ».
- */
-/*
  * MOCK-CIBLE:comptes — Comptes utilisateurs simulés en mémoire
  *
  * AUJOURD'HUI    : le bean accounts() ci-dessous crée un InMemoryUserDetailsManager avec 2 comptes :

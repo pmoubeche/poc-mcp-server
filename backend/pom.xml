@@ -77,6 +77,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-liquibase</artifactId>
         </dependency>
+        <!-- Session HTTP de connexion dans PostgreSQL (tables spring_session*) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-session-jdbc</artifactId>
+        </dependency>
 
         <!-- Serveur MCP (Streamable HTTP sur Spring MVC) : expose les outils de lecture à des clients IA tiers -->
         <dependency>

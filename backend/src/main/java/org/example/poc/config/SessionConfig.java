@@ -37,7 +37,7 @@ import org.springframework.scheduling.annotation.Scheduled;
  *                  conversation : le modèle se souvient de l'échange précédent.
  * PLAN           : docs/migration-cible.md, étape 3.
  * QUAND C'EST FAIT : supprimer ce bloc et les renvois « MOCK-CIBLE:spring-ai-session ».
- * NE PAS CONFONDRE avec MOCK-CIBLE:spring-session (AccountsConfig) : la session HTTP de connexion, dans d'autres tables.
+ * NE PAS CONFONDRE avec la session HTTP de connexion (Spring Session JDBC, tables spring_session*).
  */
 /**
  * Mémoire des conversations (API Session de Spring AI 2.1), simulée en mémoire : voir le bloc MOCK-CIBLE ci-dessus.
