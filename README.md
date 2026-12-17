@@ -24,6 +24,59 @@ aussi le `/mcp` du back (OAuth, lecture seule) et le serveur MCP de l'API Core B
 entre Core BigData et le back passent par Mistral Studio, pas par un appel direct. Le POC tourne
 aujourd'hui avec llama-server, et Core BigData n'y est pas branché.
 
+### Cas concret : les événements viennent de l'API Core BigData
+
+Hypothèse : Core BigData expose les événements par une API REST, et l'appli les affiche en passant par le
+back. Dans le chat, on veut par exemple « résume les prochains événements » ou « fais un graphique par
+ville ». D'autres demandes ne concernent que l'appli Java/Angular : ouvrir une fiche, filtrer la liste…
+
+Recommandation : un seul chemin. Le back est le seul à appeler Core BigData, pour les écrans comme pour le
+chat, et le chat n'a pas besoin de serveur MCP.
+
+![Cas Core BigData : les écrans et le chat du front Angular passent par le même EventService du back, client REST de l'API Core BigData ; le serveur MCP de Core BigData ne sert qu'aux IA externes](docs/core-bigdata-architecture.svg)
+
+Les écrans et le chat utilisent le même `EventService`. Dans le POC, seule son implémentation changerait :
+`JdbcEventService` serait remplacé par un client REST de Core BigData (`RestClient`). `EventController`,
+`EventSearchTool` et les outils `propose*` resteraient tels quels.
+
+Contrairement au schéma « Architecture cible » ci-dessus, le chat n'appelle pas Core BigData par les
+connecteurs MCP de Mistral Studio : par ce chemin, le back ne verrait ni l'appel ni l'utilisateur, et une
+écriture échapperait à la carte Confirmer / Annuler. Ces connecteurs restent utiles aux agents de Mistral
+Studio.
+
+| Demande dans le chat | Outil du back | Appel à Core BigData | Ce qui s'affiche |
+|---|---|---|---|
+| « Résume les prochains événements » | `upcomingEvents(du, au, max 20)` | `GET /events?from=&to=` | Texte du LLM, avec des liens vers les fiches |
+| « Fais un graphique par ville ou par semaine » | `countEvents(groupBy, du, au)` | `GET /events/stats`, calculé chez Core BigData | Graphique dessiné par Angular |
+| « Crée », « modifie », « supprime » | `propose*` (existent déjà) | Écriture, seulement après Confirmer | Carte à confirmer |
+| « Ouvre la fiche », « filtre la liste » (Java/Angular seul) | Liens `ClientAction` (existent déjà) | Aucun | Navigation dans l'appli |
+| Données propres à l'appli (favoris, préférences…) | Outil Java local | Aucun : base `poc` | Texte |
+
+`upcomingEvents`, `countEvents` et les deux URL de Core BigData sont des exemples : ces outils n'existent
+pas encore dans le POC.
+
+Pour un graphique, le LLM choisit l'outil et ses paramètres, puis écrit le commentaire ; il ne fournit
+jamais les chiffres, qu'il pourrait mal recopier. L'outil renvoie les données, le back les joint à la
+réponse (comme les liens `ClientAction` aujourd'hui) et Angular dessine le graphique avec ces données.
+
+![Cas Core BigData : séquence d'un graphique demandé dans le chat, les chiffres allant de Core BigData au graphique sans être retapés par le LLM](docs/core-bigdata-graphique.svg)
+
+| Serveur MCP | Utile ? |
+|---|---|
+| Pour notre chat | Non : le back appelle ses outils Java directement. |
+| Sur Core BigData | Oui, si d'autres IA (Le Chat, ChatGPT, agents d'autres équipes) doivent lire ces données. C'est à l'équipe Core BigData de le publier, une fois pour tout le monde. |
+| Notre `/mcp` | Seulement pour ce que notre appli ajoute en propre. Un `searchEvents` qui ne ferait que relayer Core BigData ferait doublon. |
+
+Même si Core BigData publie un serveur MCP, le back garde son client REST : un seul client pour les écrans
+et le chat, des descriptions d'outils écrites pour notre chat, et des tests sans LLM.
+
+Points d'attention :
+
+- Volume : les outils renvoient des résultats bornés (20 événements, ou des totaux déjà calculés), jamais
+  des milliers de lignes. Les calculs lourds restent chez Core BigData.
+- Identité : le back appelle Core BigData avec le jeton de l'utilisateur, relayé ou échangé (RFC 8693). Les
+  droits sont donc les mêmes dans le chat et dans les écrans.
+
 ## Le LLM propose, l'utilisateur décide
 
 Le LLM lit directement (`searchEvents`), mais n'écrit jamais : créer, modifier ou supprimer un
