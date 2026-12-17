@@ -1,9 +1,18 @@
 package org.example.poc.security;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springaicommunity.mcp.security.authorizationserver.config.McpAuthorizationServerConfigurer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -11,15 +20,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.oauth2.core.AuthorizationGrantType;
-import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationConsentService;
+import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2ClientRegistration;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationGrantAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientRegistrationAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientRegistrationAuthenticationValidator;
-import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.converter.OAuth2ClientRegistrationRegisteredClientConverter;
@@ -32,44 +46,19 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
-/*
- * MOCK-CIBLE:oauth — Serveur d'autorisation OAuth intégré : clients, autorisations et clé de signature en mémoire
- *
- * AUJOURD'HUI    : ce serveur sert uniquement aux clients MCP externes (Claude, ChatGPT, Mistral…). Il garde en mémoire
- *                  les clients enregistrés dynamiquement (registeredClientRepository() ci-dessous), les autorisations et
- *                  jetons émis (OAuth2AuthorizationService par défaut) et la clé de signature des jetons (générée au
- *                  démarrage). Au redémarrage, les clients MCP doivent se réenregistrer et se reconnecter.
- * CIBLE          : DÉCISION HUMAINE entre l'option A et l'option B.
- *   Option A (recommandée) — le fournisseur d'identité de l'entreprise émet les jetons :
- *     backend/.env : POC_OAUTH_EMBEDDED=false et POC_OAUTH_ISSUER=https://… ; cette classe n'est alors plus chargée
- *     (@ConditionalOnProperty). Vérifier que le fournisseur accepte l'enregistrement dynamique des clients (RFC 7591)
- *     et le paramètre resource (RFC 8707), dont les clients MCP ont besoin.
- *   Option B — garder ce serveur, sur PostgreSQL (classes et scripts du jar
- *   org.springframework.security:spring-security-oauth2-authorization-server) :
- *     1. Créer backend/src/main/resources/db/migration/V6__oauth2.sql : copier ces 3 scripts du jar, en remplaçant
- *        le type blob par text (PostgreSQL) :
- *          org/springframework/security/oauth2/server/authorization/client/oauth2-registered-client-schema.sql
- *          org/springframework/security/oauth2/server/authorization/oauth2-authorization-schema.sql
- *          org/springframework/security/oauth2/server/authorization/oauth2-authorization-consent-schema.sql
- *     2. registeredClientRepository() → new JdbcRegisteredClientRepository(jdbcOperations), sans le client témoin.
- *     3. Nouveau bean OAuth2AuthorizationService → new JdbcOAuth2AuthorizationService(jdbcOperations, clients).
- *     4. Nouveau bean OAuth2AuthorizationConsentService → new JdbcOAuth2AuthorizationConsentService(jdbcOperations, clients).
- *     5. Nouveau bean JWKSource<SecurityContext> chargé depuis un keystore ou un coffre (chemin et mot de passe dans
- *        backend/.env), pour que les jetons restent valides après un redémarrage.
- * NE PAS CHANGER : le serveur MCP reste en lecture seule (seul outil : searchEvents) ; les redirections acceptées
- *                  restent filtrées par RedirectUriAllowlist ; l'audience des jetons reste la ressource /mcp.
- * VÉRIFIER       : ./mvnw test (OAuthFlowTest.mcpClientGetsATokenThroughRegistrationLoginAndPkce, McpServerTest).
- *                  Option B, à la main : redémarrer le back ; le jeton d'un client MCP déjà connecté reste accepté.
- * PLAN           : docs/migration-cible.md, étape 6.
- * QUAND C'EST FAIT : supprimer ce bloc et le renvoi « MOCK-CIBLE:oauth » de registeredClientRepository().
- */
 /**
  * Serveur d'autorisation OAuth 2.1 intégré au back, tel que l'attend la spécification MCP : métadonnées
  * (RFC 8414), enregistrement dynamique des clients (RFC 7591), code d'autorisation avec PKCE, audience issue
  * du paramètre {@code resource} (RFC 8707).
  * <p>
  * Pratique pour un POC exposé derrière une seule URL. L'utilisateur se connecte avec un des comptes de
- * {@link AccountsConfig}, sur la même page /login que le chat. Simulé en mémoire : voir le bloc MOCK-CIBLE ci-dessus.
+ * {@link AccountsConfig}, sur la même page /login que le chat.
+ * <p>
+ * Tout est dans PostgreSQL (changeset 006) : clients enregistrés, autorisations et jetons émis, consentements,
+ * clé de signature ({@link SigningKeyStore}). Un client MCP déjà connecté le reste après un redémarrage du back.
+ * Pour confier les jetons au fournisseur d'identité de l'entreprise : POC_OAUTH_EMBEDDED=false et
+ * POC_OAUTH_ISSUER dans backend/.env ; cette classe n'est alors plus chargée. Le fournisseur doit accepter
+ * l'enregistrement dynamique des clients (RFC 7591) et le paramètre {@code resource} (RFC 8707).
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "poc.oauth.embedded-authorization-server", havingValue = "true", matchIfMissing = true)
@@ -104,20 +93,57 @@ class AuthorizationServerConfig {
                 .build();
     }
 
-    /**
-     * Clients enregistrés dynamiquement, en mémoire. Le dépôt ne peut pas démarrer vide : ce client témoin
-     * n'a ni secret ni redirection, il ne peut rien obtenir.
-     */
-    // MOCK-CIBLE:oauth — option B : remplacer par new JdbcRegisteredClientRepository(jdbcOperations), sans le client
-    // témoin. Bloc principal : en tête de ce fichier (backend/src/main/java/org/example/poc/security/AuthorizationServerConfig.java)
+    /** Clients enregistrés dynamiquement (RFC 7591) par les clients MCP. */
     @Bean
-    RegisteredClientRepository registeredClientRepository() {
-        RegisteredClient placeholder = RegisteredClient.withId("placeholder")
-                .clientId("placeholder")
-                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                .build();
-        return new InMemoryRegisteredClientRepository(placeholder);
+    RegisteredClientRepository registeredClientRepository(JdbcOperations jdbc) {
+        return new JdbcRegisteredClientRepository(jdbc);
+    }
+
+    /** Autorisations en cours et jetons émis. */
+    @Bean
+    OAuth2AuthorizationService authorizationService(JdbcOperations jdbc, RegisteredClientRepository clients) {
+        return new JdbcOAuth2AuthorizationService(jdbc, clients);
+    }
+
+    @Bean
+    OAuth2AuthorizationConsentService authorizationConsentService(JdbcOperations jdbc,
+                                                                  RegisteredClientRepository clients) {
+        return new JdbcOAuth2AuthorizationConsentService(jdbc, clients);
+    }
+
+    /** Clé qui signe les jetons, publiée par /oauth2/jwks et utilisée par /mcp pour les vérifier. */
+    @Bean
+    JWKSource<SecurityContext> jwkSource(JdbcClient jdbc, PocSecurityProperties properties) {
+        RSAKey key = new SigningKeyStore(jdbc, properties.oauth().signingKeyPassword()).loadOrCreate();
+        return new ImmutableJWKSet<>(new JWKSet(key));
+    }
+
+    @Bean
+    ExpiredAuthorizationsCleaner expiredAuthorizationsCleaner(JdbcClient jdbc) {
+        return new ExpiredAuthorizationsCleaner(jdbc);
+    }
+
+    /** Supprime les autorisations dont tous les jetons ont expiré depuis plus d'un jour. */
+    static class ExpiredAuthorizationsCleaner {
+        private static final Logger log = LoggerFactory.getLogger(ExpiredAuthorizationsCleaner.class);
+        private final JdbcClient jdbc;
+
+        ExpiredAuthorizationsCleaner(JdbcClient jdbc) {
+            this.jdbc = jdbc;
+        }
+
+        @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1H")
+        void purge() {
+            int deleted = jdbc.sql("""
+                            DELETE FROM oauth2_authorization
+                            WHERE GREATEST(authorization_code_expires_at, access_token_expires_at, refresh_token_expires_at)
+                                  < :before""")
+                    .param("before", OffsetDateTime.now(ZoneOffset.UTC).minusDays(1))
+                    .update();
+            if (deleted > 0) {
+                log.info("{} autorisation(s) OAuth expirée(s) supprimée(s)", deleted);
+            }
+        }
     }
 
     /**

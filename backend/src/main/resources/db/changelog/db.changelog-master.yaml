@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/ddl/005-event.sql
   - include:
       file: db/changelog/dml/001-demo-events.sql
+  - include:
+      file: db/changelog/ddl/006-oauth2.sql

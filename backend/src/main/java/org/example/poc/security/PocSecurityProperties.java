@@ -40,9 +40,11 @@ public record PocSecurityProperties(@NotNull URI publicUrl, @Valid @NotNull Mcp 
      * @param allowedRedirectOrigins      origines de redirection acceptées à l'enregistrement dynamique d'un client
      *                                    ({@code :*} = tout port, {@code *.} = tout sous-domaine)
      * @param accessTokenTtl              durée de vie des jetons d'accès délivrés aux clients enregistrés
+     * @param signingKeyPassword          chiffre la clé de signature des jetons en base ; vide : clé temporaire
      */
     public record OAuth(boolean embeddedAuthorizationServer, @NotBlank String issuer,
-                        @NotEmpty List<String> allowedRedirectOrigins, @NotNull Duration accessTokenTtl) {
+                        @NotEmpty List<String> allowedRedirectOrigins, @NotNull Duration accessTokenTtl,
+                        String signingKeyPassword) {
     }
 
     /**

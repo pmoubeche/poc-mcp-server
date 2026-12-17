@@ -88,6 +88,9 @@ poc:
     # Redirections acceptées à l'enregistrement d'un client (DCR) : outils locaux, Claude, ChatGPT, Mistral.
     allowed-redirect-origins: ${POC_OAUTH_REDIRECT_ORIGINS:http://localhost:*,http://127.0.0.1:*,https://claude.ai,https://claude.com,https://chatgpt.com,https://mistral.ai,https://*.mistral.ai}
     access-token-ttl: ${POC_OAUTH_ACCESS_TOKEN_TTL:PT1H}
+    # Chiffre la clé de signature des jetons, gardée en base (table oauth2_signing_key). Vide : clé temporaire,
+    # régénérée à chaque démarrage (les clients MCP doivent alors se reconnecter).
+    signing-key-password: ${POC_OAUTH_KEY_PASSWORD:}
   # Comptes du chat et de la page /login, créés au démarrage s'ils manquent dans la table app_user ; ensuite la base
   # fait foi (voir AccountsConfig). Mots de passe dans backend/.env, jamais dans ce fichier.
   accounts:
